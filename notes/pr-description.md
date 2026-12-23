@@ -4,7 +4,7 @@
 
 ## What changed and why
 
-`F` already gives everyone a board, and campus is full of stairs, rails and benches, but there was nothing to do on them. This gives the skateboard tricks, grinding and a score, with controls like the classic console skating games: one key flips the board, one grabs it, one grinds, and the direction you hold picks the trick.
+`F` already gives everyone a board, and campus is full of stairs, rails and benches, but there is nothing to do on them yet. This gives the skateboard tricks, grinding and a score, with controls like the classic console skating games: one key flips the board, one grabs it, one grinds, and the direction you hold picks the trick.
 
 TODO: main trailer here, then the alternate, then the slow-mo cut, each with its credit (see `pr-trailers.md`).
 
@@ -21,8 +21,8 @@ TODO: main trailer here, then the alternate, then the slow-mo cut, each with its
 | Keys | Before | Now |
 |---|---|---|
 | `E`, `Shift` `E`, `Q`, `R` in the air | Kickflip, 360 flip, heelflip, pop shove-it | The same, whatever direction you hold |
-| `←` in the air | Nothing | Flip. The direction you hold picks one of 24 |
-| `→` in the air | Nothing | Grab |
+| `←` in the air | Nothing | Flip. The direction you hold picks which one, and tapping again makes it bigger |
+| `→` in the air | Nothing | Grab, with a direction for a different one |
 | `↑` | Phone | Phone on the ground, grind or wall ride in the air and in the middle of a run |
 | `E`, `Q` on the ground | Talk, pick up or use an item | The same |
 | `W` | Hold to push, with `Shift` to go faster | One tap keeps the board rolling at the old `Shift` speed. Holding it works too |
