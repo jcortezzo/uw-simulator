@@ -28,6 +28,8 @@ export const FLIPS: Partial<Record<Dir, Trick[]>> = {
   uu: [F('Sal Flip', 13, 700, .6), F('360 Sal Flip', 13, 1200, .92, 2)],
   dd: [F('Ollie North', 14, 400, .5), F('Back Foot Flip', 1, 650, .72)],
 };
+/** The four flips the board had before all the others: kickflip, 360 flip, heelflip and shove-it. They keep their old keys, and never turn into bigger ones. */
+export const ORIGINAL: readonly Trick[][] = [KICK[0], FLIPS.dl![1], FLIPS.r![0], FLIPS.d![0]].map(t => [t]);
 const INDY = [H('Indy', 18, 300), H('Stiffy', 19, 500)];
 /** Grabs by direction. They last as long as the key is held. A second quick tap changes the grab. */
 export const GRABS: Partial<Record<Dir, Trick[]>> = {

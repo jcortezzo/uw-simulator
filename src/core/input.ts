@@ -1,19 +1,25 @@
 /** Named actions over keyboard, mouse and gamepad, with rebinding. */
 export const ACTIONS = { fwd: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', sprint: 'Sprint', walk: 'Walk slowly', jump: 'Jump / ollie', flip: 'Backflip (with jump)', use: 'Interact', ride: 'Get on or off wheels', phone: 'Phone', map: 'Map', hero: 'Call Siddarth', pals: 'Husk and Bob', chat: 'Text chat', mic: 'Talk / mute', emote: 'Emotes', people: 'Who is here', race: 'Join a race', mission: 'Join a mission', sab: 'Pick up, throw, use an item', sense: 'Husky Sense (UW Royale)', cam: 'Change camera', horn: 'Bell / wave', light: 'Flashlight', photo: 'Take photo', cancel: 'Back / pause', kick: 'Flip the board', grab: 'Grab the board', grind: 'Grind or wall ride', spinL: 'Spin left', spinR: 'Spin right', nollie: 'Nollie', revert: 'Revert' } as const;
 export type Action = keyof typeof ACTIONS;
-export const DEFAULT_KEYS: Record<Action, string> = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', walk: 'AltLeft', jump: 'Space', flip: 'KeyX', use: 'KeyE', ride: 'KeyF', phone: 'ArrowUp', map: 'KeyN', hero: 'KeyM', pals: 'KeyO', chat: 'KeyT', mic: 'KeyB', emote: 'KeyG', people: 'Tab', race: 'KeyJ', mission: 'KeyY', sab: 'KeyQ', sense: 'KeyR', cam: 'KeyV', horn: 'KeyH', light: 'KeyL', photo: 'KeyP', cancel: 'Escape', kick: 'ArrowLeft', grab: 'ArrowRight', grind: 'ArrowUp', nollie: 'ArrowDown', spinL: 'KeyQ', spinR: 'KeyE', revert: 'KeyC' };
+export const DEFAULT_KEYS: Record<Action, string> = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', walk: 'AltLeft', jump: 'Space', flip: 'KeyX', use: 'KeyE', ride: 'KeyF', phone: 'ArrowUp', map: 'KeyN', hero: 'KeyM', pals: 'KeyO', chat: 'KeyT', mic: 'KeyB', emote: 'KeyG', people: 'Tab', race: 'KeyJ', mission: 'KeyY', sab: 'KeyQ', sense: 'KeyR', cam: 'KeyV', horn: 'KeyH', light: 'KeyL', photo: 'KeyP', cancel: 'Escape', kick: 'ArrowLeft', grab: 'ArrowRight', grind: 'ArrowUp', nollie: 'ArrowDown', spinL: 'Digit1', spinR: 'Digit3', revert: 'KeyC' };
 const PAD: Partial<Record<Action, number>> = { jump: 0, flip: 5, cancel: 1, use: 2, ride: 3, phone: 12, map: 8, emote: 13, sprint: 10, cam: 11, horn: 14, light: 15, photo: 4, kick: 2, grab: 1, grind: 3, nollie: 6, spinL: 4, spinR: 5, revert: 7 };
-/** Skateboard tricks share their keys and buttons with other actions. While the board rolls (Input.deck) the key does the trick, the rest of the time it does the other thing. */
+/** Skateboard tricks share keys and buttons with other actions. On a controller the button does the trick while the board rolls (Input.deck). On the keyboard mine() decides. */
 export const TRICKS: ReadonlySet<Action> = new Set<Action>(['kick', 'grab', 'grind', 'spinL', 'spinR', 'nollie', 'revert']);
 /** Whether two actions may not have the same key. Tricks only make room among themselves, so that choosing a key for one never moves a key of the rest of the game. */
 export const clash = (a: Action, b: Action) => TRICKS.has(a) === TRICKS.has(b);
+/** What the skateboard is doing. 0: there is none, or it stands still. 1: it just rolls along. 2: it is in the air, on a rail, or anywhere else in the middle of a trick. */
+export type Deck = 0 | 1 | 2;
+/** Whether a key means this action right now. A key that a trick shares with something else does the trick in the middle of one and keeps its other job the rest of the time, so that riding along takes nothing away. */
+export function mine(a: Action, keys: Readonly<Record<Action, string>>, deck: Deck) {
+  const t = TRICKS.has(a); if (!deck) return !t; for (const q in keys) if (keys[q as Action] === keys[a] && TRICKS.has(q as Action) !== t) return t === (deck === 2); return true;
+}
 /** Arrow keys as arrows. */
 export const arrows = (s: string) => s.replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('ArrowLeft', '←').replace('ArrowRight', '→');
 export class Input {
-  down = new Set<string>(); private hit = new Set<Action>(); private padPrev: boolean[] = []; mx = 0; my = 0; wheel = 0; locked = false; keys: Record<Action, string>; pad = { x: 0, y: 0, rx: 0, ry: 0, lt: 0, rt: 0, on: false }; enabled = true; capture?: (code: string) => void; click = false; rmb = false; /** Left button held down while the mouse is captured. */ lmb = false; sens = 1; invert = false; touch = false; /** The skateboard is rolling, so its tricks have their keys. Set by skate.ts every frame. */ deck = false;
+  down = new Set<string>(); private hit = new Set<Action>(); private padPrev: boolean[] = []; mx = 0; my = 0; wheel = 0; locked = false; keys: Record<Action, string>; pad = { x: 0, y: 0, rx: 0, ry: 0, lt: 0, rt: 0, on: false }; enabled = true; capture?: (code: string) => void; click = false; rmb = false; /** Left button held down while the mouse is captured. */ lmb = false; sens = 1; invert = false; touch = false; /** What the skateboard is doing, for the keys and buttons its tricks share. Set by skate.ts every frame. */ deck: Deck = 0;
   constructor(public el: HTMLElement, keys: Partial<Record<Action, string>>) {
     this.keys = { ...DEFAULT_KEYS, ...keys };
-    addEventListener('keydown', e => { if (this.capture) { e.preventDefault(); const c = this.capture; this.capture = undefined; c(e.code); return; } const t = e.target as HTMLElement; if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') { if (e.code !== 'Escape') return; t.blur(); } if (!e.repeat) { this.down.add(e.code); for (const a in this.keys) if (this.keys[a as Action] === e.code && this.live(a as Action, this.keys)) this.hit.add(a as Action); } if (['Space', 'ArrowUp', 'ArrowDown', 'AltLeft'].includes(e.code) || (e.code === 'Tab' && this.enabled)) e.preventDefault(); });
+    addEventListener('keydown', e => { if (this.capture) { e.preventDefault(); const c = this.capture; this.capture = undefined; c(e.code); return; } const t = e.target as HTMLElement; if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') { if (e.code !== 'Escape') return; t.blur(); } if (!e.repeat) { this.down.add(e.code); for (const a in this.keys) if (this.keys[a as Action] === e.code && mine(a as Action, this.keys, this.enabled ? this.deck : 0)) this.hit.add(a as Action); } if (['Space', 'ArrowUp', 'ArrowDown', 'AltLeft'].includes(e.code) || (e.code === 'Tab' && this.enabled)) e.preventDefault(); });
     addEventListener('keyup', e => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.lmb = false; });
     addEventListener('mousemove', e => { if (this.locked || this.rmb) { this.mx += e.movementX; this.my += e.movementY; } });
     el.addEventListener('mousedown', e => { if (e.button === 2) this.rmb = true; if (e.button === 0) { if (this.locked) this.click = this.lmb = true; else if (this.enabled) this.lock(); } }); addEventListener('mouseup', e => { if (e.button === 2) this.rmb = false; if (e.button === 0) this.lmb = false; }); el.addEventListener('contextmenu', e => e.preventDefault());
@@ -41,14 +47,14 @@ export class Input {
   /** The request waits until the current click is dealt with, so closing one window to open the next never takes the mouse in between. */
   lock() { this.free = false; queueMicrotask(() => this.grab()); }
   unlock() { this.free = true; if (this.locked && !this.own) this.release(); }
-  /** What a shared key or button means right now: the trick while the board rolls, otherwise the other action. The D-pad steers the board, so its own actions wait too. */
-  private live(a: Action, by: Partial<Record<Action, string | number>>) { const t = TRICKS.has(a); if (!this.deck || !this.enabled) return !t; if (t) return true; const k = by[a]; if (typeof k === 'number' && k > 11) return false; for (const q of TRICKS) if (by[q] === k) return false; return true; }
+  /** What a shared button of the controller means right now: the trick while the board rolls, otherwise the other action. The D-pad steers the board, so its own actions wait too. */
+  private live(a: Action) { const t = TRICKS.has(a); if (!this.deck || !this.enabled) return !t; if (t) return true; const k = PAD[a]!; if (k > 11) return false; for (const q of TRICKS) if (PAD[q] === k) return false; return true; }
   poll() {
     const g = navigator.getGamepads?.().find(q => q && q.connected && q.mapping === 'standard'), dz = (v: number) => Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84; this.pad.on = !!g; if (!g) { Object.assign(this.pad, { x: 0, y: 0, rx: 0, ry: 0, lt: 0, rt: 0 }); return; }
     Object.assign(this.pad, { x: dz(g.axes[0]), y: dz(g.axes[1]), rx: dz(g.axes[2]), ry: dz(g.axes[3]), lt: g.buttons[6].value, rt: g.buttons[7].value });
-    for (const a in PAD) { const i = PAD[a as Action]!; if (g.buttons[i]?.pressed && !this.padPrev[i] && this.live(a as Action, PAD)) this.hit.add(a as Action); } this.padPrev = g.buttons.map(b => b.pressed);
+    for (const a in PAD) { const i = PAD[a as Action]!; if (g.buttons[i]?.pressed && !this.padPrev[i] && this.live(a as Action)) this.hit.add(a as Action); } this.padPrev = g.buttons.map(b => b.pressed);
   }
-  held(a: Action) { return this.enabled && (this.down.has(this.keys[a]) && this.live(a, this.keys) || (this.pad.on && PAD[a] !== undefined && !!this.padPrev[PAD[a]!] && this.live(a, PAD))); }
+  held(a: Action) { return this.enabled && (this.down.has(this.keys[a]) && mine(a, this.keys, this.deck) || (this.pad.on && PAD[a] !== undefined && !!this.padPrev[PAD[a]!] && this.live(a))); }
   /** Like held, but also while the game has taken control away, for scripted scenes. */
   raw(a: Action) { return this.down.has(this.keys[a]) || (this.pad.on && PAD[a] !== undefined && !!this.padPrev[PAD[a]!]); }
   pressed(a: Action) { return this.hit.has(a); }

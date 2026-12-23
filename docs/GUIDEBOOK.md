@@ -111,7 +111,8 @@ Press `F` with nothing nearby. The keys work like the classic console skating ga
 | `←` in the air | Flip trick | X |
 | `→` in the air | Grab, for as long as you hold it | B |
 | `↑` in the air | Grind the nearest rail, ledge, bench or kerb, or ride the wall beside you | Y |
-| `Q` `E` in the air | Spin left or right | LB, RB |
+| `E` `Q` `R` in the air | Kickflip, heelflip or pop shove-it, whatever direction you hold. `Shift` `E` is a 360 flip | X and a direction |
+| `1` `3` in the air | Spin left or right while you hold another direction | LB, RB |
 | `W` `S` quickly | Manual. `S` `W` for a nose manual | Left stick |
 | `C` | Revert: turn around on the ground | RT |
 | `↓` | Weight on the nose, so the next ollie is a nollie | LT |
@@ -139,7 +140,7 @@ Tap the key again in the air for the trick in brackets.
 - **Special meter.** Landed tricks fill it, a fall empties it. While it is gold, tap two directions and then the key: `S` `W` `←` 540 Flip, `A` `D` `←` Quad Heelflip, `D` `S` `→` The 900, `W` `S` `→` Indy Backflip, `A` `D` `↑` Darkslide, `S` `W` `↑` Hang Ten.
 - The same trick is worth less every time, until you have done others for a while.
 
-While the board rolls, `↑`, `E` and `Q` do tricks. Stop to open your phone or talk to someone. Regular or goofy stance is in Settings, and so is this list, under **Skateboard**.
+On the keyboard, `↑` still opens your phone and `E` still talks to people while you roll. On a controller the buttons above do tricks for as long as the board rolls: stop to get off, talk, pause, take a photo or open your phone. Regular or goofy stance is in Settings, and so is this list, under **Skateboard**.
 
 ### Scooters and bikes
 

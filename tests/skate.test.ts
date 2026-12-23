@@ -1,9 +1,9 @@
 // Skateboard tricks: which trick a key does, the points, the balance, finding rails, and the packet other players read.
-import { ACROSS, Balance, Combo, FLIPS, FULL, GRAB, GRABS, GRINDS, Pump, SPECIAL, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir } from '../src/vehicles/tricks';
+import { ACROSS, Balance, Combo, FLIPS, FULL, GRAB, GRABS, GRINDS, ORIGINAL, Pump, SPECIAL, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir } from '../src/vehicles/tricks';
 import { follow, nearest, onward } from '../src/vehicles/rails';
 import { RAIL } from '../src/world/types';
 import { SIZE, pack, unpack, type State } from '../src/net/proto';
-import { ACTIONS, DEFAULT_KEYS, TRICKS, clash, type Action } from '../src/core/input';
+import { ACTIONS, DEFAULT_KEYS, TRICKS, clash, mine, type Action } from '../src/core/input';
 // @ts-ignore plain JavaScript
 import { cleanState } from '../server/validate.js';
 // @ts-ignore plain JavaScript
@@ -65,6 +65,13 @@ const base: State = { t: 1000, x: 1, y: 2, z: 3, yaw: .5, clip: 'Idle_Loop', rat
 export function othersSeeEveryTrick() {
   const ref = new Referee(null); ref.check(Buffer.from(pack({ ...base, tk: 0 })), 1000);
   for (let tk = 0; tk < 32; tk++) for (const goofy of [false, true]) for (const gear of [false, true]) { const b = pack({ ...base, tk, goofy, gear }), s = unpack(new DataView(b), 0, 1000); ok(b.byteLength === SIZE && s.tk === tk && s.goofy === goofy && !s.body, `trick ${tk} arrived as ${s.tk}`); near(s.trick, 1.5, 'how far through'); ok(cleanState(Buffer.from(b)), 'the server refused it'); ok((new Uint8Array(b)[25] & 2) === (gear ? 2 : 0), `trick ${tk} looks like flying gear to the server`); if (!gear) ok(ref.check(Buffer.from(b), 1100), 'the server sent the rider back'); }
+}
+/** The four flips from before all the others are still on their old keys, and riding along takes no key away from the rest of the game. */
+export function theOldKeysStillWork() {
+  const K = DEFAULT_KEYS, names = ORIGINAL.map(L => L.map(t => t.n).join(', ')).join(' | '), old: Action[] = ['use', 'sab', 'sense', 'sprint', 'jump', 'fwd', 'back', 'left', 'right', 'ride', 'phone', 'map', 'photo', 'cancel']; ok(names === 'Kickflip | 360 Flip | Heelflip | Pop Shove-It', `the old keys do ${names}`);
+  for (const a of old) { ok(mine(a, K, 0) && mine(a, K, 1), `${a} does nothing while the board rolls`); ok(mine(a, K, 2) === (a !== 'phone'), `${a} in the middle of a trick`); }
+  for (const t of TRICKS) ok(!mine(t, K, 0) && mine(t, K, 2), `${t} at the wrong moment`); ok(!mine('grind', K, 1), 'the phone and a grind at once');
+  const own = { ...K, kick: K.use }; ok(mine('use', own, 1) && !mine('kick', own, 1) && !mine('use', own, 2) && mine('kick', own, 2), 'a trick that the player put on the interact key'); return old.length;
 }
 /** Tricks share keys with other actions on purpose, but never with one that a rider needs at the same moment. */
 export function keysThatClashDiffer() {

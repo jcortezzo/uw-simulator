@@ -1,5 +1,6 @@
 /** Riding a skateboard: speed, steering, ollies, tricks, grinds and what they are worth. Which trick a key does, the points and the balance are in tricks.ts, what can be ground is in rails.ts, how it looks is in skatepose.ts, and what shows on screen in skatehud.ts.
  * Ollie: hold jump to crouch, let go to pop. In the air the flip key turns the board, the grab key holds on to it, and the grind key lands on the nearest rail or wall. The direction held picks the trick.
+ * The four flips from before all that are still on the keys they had: interact, the same with sprint, pick up, and sense.
  * A run of tricks goes on until the rider just rolls: a grind, a manual, a wall ride or a revert links one jump to the next. Rolling away banks the points, falling loses them.
  * r.yaw is the way the board travels and r.slip how far the rider is turned from it, so a spin in the air does not steer. Landing half a turn round is riding switch. */
 import * as THREE from 'three';
@@ -10,7 +11,7 @@ import { RAIL } from '../world/types';
 import { Flip, wallSeat, type RideState } from './ride';
 import { boardTrick, skatePose } from './skatepose';
 import { around, follow, nearest, standing, type Spot } from './rails';
-import { ACROSS, Balance, Combo, Pump, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir, type Grind, type Trick } from './tricks';
+import { ACROSS, Balance, Combo, ORIGINAL, Pump, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir, type Grind, type Trick } from './tricks';
 import { SkateHud } from './skatehud';
 import { trails } from './trail';
 import type { Ride } from './vehicles';
@@ -24,19 +25,19 @@ export class Skate {
   speed = 0; combo = new Combo(); private hud = new SkateHud(); private taps = new Taps(); private bal = new Balance(); private pump = new Pump(); /** Shoulders turned into the carve while pumping. */ private sway = 0; /** Under way: the rider keeps pushing without being told. */ private go = false; private stuckT = 0; private push = 0; private crouch = 0; private air = 0; private vy = -2; private land = 0; private popT = -1; /** Leaning to the left of the way ahead. */ private lean = 0; private pitch = 0; private roll = 0; private brake = 0; private slope = 0; private up = new THREE.Vector3(); private f = new THREE.Vector3(); st: RideState = { roll: 0, lean: 0, speed: 0, pushing: 0, air: 0, trick: 0, t: 0 };
   /** The flip or grab in the air: its versions, which one, seconds into it, and whether the hand is letting go. tp is how far through it is, turn how far the board itself has turned. */ private act?: { L: Trick[]; v: number; t: number; grab: boolean; off: boolean }; private tp = 0; private turn = [0, 0, 0]; private next?: { L: Trick[]; grab: boolean; t: number };
   /** Riding the other way round. */ private sw = false; /** Weight on the nose: the next pop is a nollie. */ private nose = false; private nol = false;
-  /** The rider's spin and how far it has come since leaving the ground, a special that spins by itself, and a backflip. */ private spin = 0; private spun = 0; private held = 0; /** A and D were down when the rail ended, to keep the balance. They spin again once let go. */ private stale = false; /** The grind key is still down from the last rail. It has to be let go before it finds another. */ private stuck = false; private auto?: { left: number; rate: number }; private over = new Flip(); /** Where in the run this jump began. */ private from = 0; /** Time in which a slide straightens out after a rail. */ private square = 0;
-  /** On two wheels: 1 on the back ones, -1 on the front ones. */ private man = 0; private tilt = 0; private ask = { k: 0, t: -9 }; /** Seconds since touching down, and seconds of just rolling with a run open. */ private since = 9; private still = 0; private rev = 0; private dip = 0; private want = -9;
+  /** The rider's spin and how far it has come since leaving the ground, a special that spins by itself, and a backflip. */ private spin = 0; private spun = 0; private held = 0; /** A and D were down when the rail ended, to keep the balance. They spin again once let go. */ private stale = false; /** The grind key is still down from the last rail. It has to be let go before it finds another. */ private stuck = false; private auto?: { left: number; rate: number }; private over = new Flip(); /** Where in the run this jump began. */ private from = 0; /** How many tricks of the run came from the original keys. */ private first = 0; /** Time in which a slide straightens out after a rail. */ private square = 0;
+  /** On two wheels: 1 on the back ones, -1 on the front ones. */ private man = 0; private tilt = 0; private ask = { k: 0, t: -9, key: false }; /** Seconds since touching down, and seconds of just rolling with a run open. */ private since = 9; private still = 0; private rev = 0; private dip = 0; private want = -9;
   private rail?: Rail; private wr?: Wall; private wk = 0; private wn = new THREE.Vector3(); private wd = 0; private ws = 1; /** Walls used since the ground. */ private spent: THREE.Vector3[] = []; /** After a fall: until when the board comes back by itself. */ private back = 0; /** Seconds of falling without getting any lower. */ private jam = 0; /** Seconds since the wheels last touched. */ private gap = 0;
   /** Right foot forward right now. */
   get goofy() { return (G.set.stance === 'goofy') !== this.sw; }
   start(r: Ride) {
     this.clear(); this.go = false; this.push = this.air = this.land = this.lean = this.pitch = this.brake = this.tilt = this.wk = this.back = 0; this.popT = -1; this.vy = -2; this.sw = false; this.since = 9; this.up.copy(r.pos); this.combo.best = Math.max(this.combo.best, G.s.stats.skateBest ?? 0);
-    if (!G.s.stats.skateTip) { G.s.stats.skateTip = 1; const L = (a: 'kick' | 'grab' | 'grind' | 'jump' | 'fwd') => G.input.label(a); G.ui.toast(`Tap ${G.input.pad.on ? 'up' : L('fwd')} to get rolling. Hold ${L('jump')} to go faster and let go to ollie. In the air ${L('kick')} flips, ${L('grab')} grabs and ${L('grind')} grinds, with a direction for a different trick.`, 'note', 'Skateboard'); }
+    if (!G.s.stats.skateTip) { G.s.stats.skateTip = 1; const L = (a: 'kick' | 'grab' | 'grind' | 'jump' | 'fwd') => G.input.label(a); G.ui.toast(`Tap ${G.input.pad.on ? 'up' : L('fwd')} to get rolling. Hold ${L('jump')} to go faster and let go to ollie. In the air ${L('kick')} flips, ${L('grab')} grabs and ${L('grind')} grinds, with a direction for a different trick.${G.input.pad.on ? '' : ` ${G.input.label('use')}, ${G.input.label('sab')} and ${G.input.label('sense')} still flip it too.`}`, 'note', 'Skateboard'); }
   }
   /** Off the board, by choice or not. */
-  stop() { if (this.combo.on) { if (G.player.ground && !this.man && !this.rail) this.bank(); else this.combo.drop(); } this.clear(); this.rail = this.wr = undefined; G.input.deck = false; this.hud.hide(); G.snd.scrape(0); }
+  stop() { if (this.combo.on) { if (G.player.ground && !this.man && !this.rail) this.bank(); else this.combo.drop(); } this.clear(); this.rail = this.wr = undefined; G.input.deck = 0; this.hud.hide(); G.snd.scrape(0); }
   /** Asked every frame off the board. True once after a fall, when the rider is up again and the board should come back. Until then the trick keys stay trick keys, so that ↑ does not open the phone. */
-  again() { if (!this.back) return false; const up = !G.rag.down && G.player.mode === 'foot', wait = !up && G.t < this.back, ok = up && G.t < this.back && !G.player.frozen; G.input.deck = wait; if (!wait) this.back = 0; return ok; }
+  again() { if (!this.back) return false; const up = !G.rag.down && G.player.mode === 'foot', wait = !up && G.t < this.back, ok = up && G.t < this.back && !G.player.frozen; G.input.deck = wait ? 2 : 0; if (!wait) this.back = 0; return ok; }
   private clear() { this.pump.stop(); this.act = this.next = this.auto = undefined; this.tp = this.spin = this.spun = this.held = this.man = this.rev = this.crouch = this.still = this.square = 0; this.turn.fill(0); this.over.reset(); this.nose = this.nol = false; this.want = this.ask.t = -9; this.taps.clear(); this.spent.length = 0; }
   /** What goes out to other players. */
   wire() {
@@ -44,9 +45,10 @@ export class Skate {
     return { lean: s.lean, pitch: s.pitch ?? 0, push: this.push % 1, trick: on ? Math.abs(this.tilt) : k ? q!.grab ? this.tp * TAU * .98 : this.tp * k.x % 1 * TAU : 0, tk: on ? this.tilt > .03 ? 1 : this.tilt < -.03 ? 2 : 3 : k?.k ?? 0, goofy: this.goofy, flip: this.over.on ? this.over.a : 0, ...at, ...w };
   }
   step(r: Ride, dt: number, b: Baked, mesh: THREE.InstancedMesh | undefined, hold: boolean) {
-    const I = G.input, Pl = G.player, live = !Pl.frozen && !hold, a = live ? I.axis() : STILL, C = this.combo; if (hold) r.speed = 0; if (G.rag.racing && I.pressed('spinL')) I.press('sab'); /* items in a race are on the same key */
-    if (this.taps.read(a.x, a.y, G.t)) { const w = this.taps.two(G.t, .45); if (w === 'ud' || w === 'du') { this.ask.k = w === 'ud' ? 1 : -1; this.ask.t = G.t; } }
+    const I = G.input, Pl = G.player, live = !Pl.frozen && !hold, a = live ? I.axis() : STILL, C = this.combo; if (hold) r.speed = 0;
+    if (this.taps.read(a.x, a.y, G.t)) { const w = this.taps.two(G.t, .45); if (w === 'ud' || w === 'du') { this.ask.k = w === 'ud' ? 1 : -1; this.ask.t = G.t; this.ask.key = I.down.has(I.keys.fwd) || I.down.has(I.keys.back); } }
     this.f.set(Math.sin(r.yaw), 0, Math.cos(r.yaw)); if (this.rail ? this.grind(r, dt, a, live) : this.wr ? this.wallride(r, dt, live) : this.ride(r, dt, a, live)) return;
+    if (G.rag.racing && I.pad.on && I.pressed('spinL')) I.press('sab'); // the only button for an item in a race. After the tricks, or it would flip the board
     // the board goes where the rider is, or sits on the rail with the right part of it
     const R = this.rail, g = r.group, sp = Math.abs(r.speed), h = r.yaw + r.slip, cs = Math.cos(r.slip), sn = Math.sin(r.slip); r.pos.copy(Pl.p); Pl.yaw = r.yaw; Pl.speed = sp; this.speed = r.speed;
     if (R) { const at = R.g.at * Math.min(1, R.t / .15); R.off.multiplyScalar(1 - damp(16, dt)); this.up.set(Pl.p.x - Math.sin(h) * at, Pl.p.y - (R.g.over ? .1 : .075), Pl.p.z - Math.cos(h) * at).add(R.off); } else this.up.set(Pl.p.x, Math.abs(Pl.p.y - this.up.y) > .8 ? Pl.p.y : lerp(this.up.y, Pl.p.y, damp(16, dt)), Pl.p.z);
@@ -58,7 +60,7 @@ export class Skate {
     boardTrick(g.children[0], s); if (mesh) { const at = mesh.geometry.attributes.aRoll as THREE.InstancedBufferAttribute; at.array[0] = this.roll % (Math.PI * 10); at.needsUpdate = true; }
     Pl.person.play('Idle_Loop', .2); skatePose(Pl.person, b, g, s);
     if (R) G.snd.scrape(clamp(sp / 9, .35, 1) * .8, R.metal ? 1.7 : .8); else G.snd.scrape(this.rev ? .6 : this.brake > .5 && sp > 2 ? clamp(sp / 9, .3, .8) : 0); G.snd.roll('board', sp, Pl.ground && !R); G.s.stats.rolled = (G.s.stats.rolled ?? 0) + sp * dt;
-    I.deck = live && (sp > 1.1 || !Pl.ground || !!R || this.crouch > 0 || this.air > 0); C.tick(dt); this.hud.update(C, dt, R ? 'x' : this.man ? 'y' : '', R ? this.bal.p : this.bal.p * this.man);
+    const busy = !Pl.ground || !!R || this.crouch > 0 || this.air > 0; I.deck = !live || !busy && sp <= 1.1 ? 0 : busy || this.man || this.rev || C.on || this.since < .5 ? 2 : 1; C.tick(dt); this.hud.update(C, dt, R ? 'x' : this.man ? 'y' : '', R ? this.bal.p : this.bal.p * this.man);
   }
 
   // ---------------- on the ground and in the air
@@ -95,8 +97,8 @@ export class Skate {
   /** Wheels on the ground: crouch and pop, manuals, reverts, and the end of a run. True when the rider has come off. */
   private rolling(r: Ride, dt: number, a: Stick, live: boolean, sp: number): boolean {
     const I = G.input, C = this.combo, fresh = this.since < .1; this.since += dt; this.land = Math.max(0, this.land - dt / .4); this.vy = -2; this.popT = -1; if (!this.rev) r.slip *= 1 - damp(12, dt);
-    // two quick taps, W S or S W, lift one end. They count a little before landing too
-    if (live && !this.man && sp > 1.6 && G.t - this.ask.t < (this.since < .25 ? .5 : .1)) { const n = this.ask.k > 0 ? 'Manual' : 'Nose Manual'; this.man = this.ask.k; this.ask.t = -9; this.push = this.crouch = 0; this.bal.start((Math.random() - .5) * .3); C.add(n, this.worth(100), this.call(n)); }
+    // two quick taps, W S or S W, lift one end. In a run they count at once, and a little before landing too. On the keyboard, while just rolling, the second key has to come up again first: held down it is the brake, or a push
+    const run = C.on || this.since < .5 || !this.ask.key; if (live && !this.man && sp > 1.6 && G.t - this.ask.t < (this.since < .25 ? .5 : run ? .1 : .3) && (run || Math.abs(a.y) < .3)) { const n = this.ask.k > 0 ? 'Manual' : 'Nose Manual'; this.man = this.ask.k; this.ask.t = -9; this.push = this.crouch = 0; this.bal.start((Math.random() - .5) * .3); C.add(n, this.worth(100), this.call(n)); }
     if (this.man) {
       this.still = 0; C.hold(170 * dt); if (live && !this.bal.step(dt, -a.y * this.man)) { this.man = 0; if (this.bal.p > 0) { if (this.fall(r, this.f, sp)) return true; } else this.still = 1; /* tipped onto all four wheels: no harm done */ } if (sp < 1) { this.man = 0; this.still = 1; }
     } else if (C.on && (this.still += dt) > .28) this.bank();
@@ -115,7 +117,7 @@ export class Skate {
     const C = this.combo, n = this.taps.since('u', this.dip), nose = this.nose; if (this.rev) this.swap(r); const v = 4.4 + this.crouch * 2.6 + (n > 1 ? .8 : 0) + (C.hot ? .4 : 0); this.lift(); this.vy = v; this.popT = 0; this.nol = nose; this.nose = false; G.snd.foot('jump', 1); if (n > 1) C.add('Boneless', 250); else if (n) C.add('No Comply', 150); else if (nose) C.add('Nollie', 100);
   }
   /** The start of any time in the air. */
-  private lift() { this.air = .001; this.stale = this.stuck = false; this.crouch = this.man = this.push = this.spun = this.spin = this.held = 0; this.from = this.combo.items.length; this.popT = -1; this.nol = false; }
+  private lift() { this.air = .001; if (!this.combo.on) this.first = 0; this.stale = this.stuck = false; this.crouch = this.man = this.push = this.spun = this.spin = this.held = 0; this.from = this.combo.items.length; this.popT = -1; this.nol = false; }
   /** In the air: spins, flips, grabs, and looking for a rail or a wall to land on. */
   private flying(r: Ride, dt: number, a: Stick, live: boolean) {
     const I = G.input, Pl = G.player, C = this.combo; if (!this.air) { const c = this.crouch; this.lift(); this.crouch = c; } this.air += dt; this.square -= dt;
@@ -125,7 +127,10 @@ export class Skate {
     if (this.auto) { by = Math.min(this.auto.left, this.auto.rate * dt); this.auto.left -= by; if (this.goofy) by = -by; if (this.auto.left <= 0) this.auto = undefined; }
     else if (!go) { const sq = this.square > 0, off = (sq ? 0 : Math.round(r.slip / Math.PI) * Math.PI) - r.slip; if (sq || Math.abs(off) < .8) by = off * damp(sq ? 9 : 5, dt); }
     r.slip += by; if (!this.act?.L[0].spin) this.spun += by;
-    if (live && this.air > .03) { const d = dirOf(a.x, a.y), two = this.taps.two(G.t); if (I.consume('kick')) this.trick(false, d, pick('kick', d, two, C.hot)); if (I.consume('grab')) this.trick(true, d, pick('grab', d, two, C.hot)); }
+    if (live && this.air > .03) {
+      const d = dirOf(a.x, a.y), two = this.taps.two(G.t), k = I.consume('use') ? I.held('sprint') ? 1 : 0 : I.consume('sab') ? 2 : I.consume('sense') ? 3 : -1;
+      if (I.consume('kick')) this.trick(false, d, pick('kick', d, two, C.hot)); if (I.consume('grab')) this.trick(true, d, pick('grab', d, two, C.hot)); if (k >= 0 && !this.old(k) && k === 2 && G.rag.racing) I.press('sab'); // no flip, so in a race it uses an item
+    }
     this.doing(dt, live); if (live && I.consume('grind')) this.want = G.t; if (live && I.consume('jump') && this.plant(r)) return; const seek = I.held('grind'); if (!seek) this.stuck = false;
     if (live && this.air > .1 && (seek && !this.stuck || G.t - this.want < .3) && (!this.act || this.act.grab || this.tp > .75) && !this.auto && (this.mount(r, a) || this.against(r))) { this.want = -9; Pl.shake = Math.max(Pl.shake, .08); }
   }
@@ -134,9 +139,13 @@ export class Skate {
     const q = this.act; this.ask.t = -9; if (!q) { this.begin(grab, L); return; } const n = q.L[q.v + 1];
     if (n && q.grab === grab && (q.L === L || d === 'n') && (grab ? q.t < .55 : this.tp < .85)) { q.v++; q.off = false; this.combo.swap(n.n, this.worth(n.p), this.call(n.n)); if (!grab) this.tp = q.t / n.t; } else this.next = { L, grab, t: G.t };
   }
+  /** One of the four original flips, if there is room for it. As ever, a key hit again while the board turns does nothing; a second flip in the same jump needs time to land. */
+  private old(i: number) { const L = ORIGINAL[i], go = !this.act && (this.combo.items.length === this.from || this.left() > L[0].t); if (go) { this.begin(false, L); this.first++; } return go; }
+  /** How high the board is, and how long until it lands. */
+  private high() { const p = G.player.p; return p.y - G.player.floor(p.x, p.y + .4, p.z, 60); } private left(up = this.high()) { return (this.vy + Math.sqrt(Math.max(0, this.vy ** 2 + 2 * GRAVITY * Math.max(0, up)))) / GRAVITY; }
   private begin(grab: boolean, L: Trick[]) {
     const k = L[0]; this.act = { L, v: 0, t: 0, grab, off: false }; this.next = undefined; this.tp = 0; this.turn.fill(0); this.combo.add(k.n, this.worth(k.p), this.call(k.n), k.hot); G.snd.foot('jump', .7); if (!k.spin && !k.over) return;
-    const p = G.player.p, up = p.y - G.player.floor(p.x, p.y + .4, p.z, 60), left = (this.vy + Math.sqrt(Math.max(0, this.vy ** 2 + 2 * GRAVITY * Math.max(0, up)))) / GRAVITY; if (k.spin) this.auto = { left: k.spin * TAU, rate: k.spin * TAU / Math.max(.6, left * .88) }; if (k.over) this.over.start(this.vy, up, GRAVITY);
+    const up = this.high(), left = this.left(up); if (k.spin) this.auto = { left: k.spin * TAU, rate: k.spin * TAU / Math.max(.6, left * .88) }; if (k.over) this.over.start(this.vy, up, GRAVITY);
   }
   /** Tricks done the other way round are harder, so they count for more. */
   private worth(p: number) { return this.sw ? p * 1.2 : p; } private call(n: string) { return this.sw ? 'Switch ' + n : n; }
@@ -150,9 +159,10 @@ export class Skate {
   }
   /** Wheels back on the ground: ends the jump well or badly. True when the rider has come off. */
   private touchdown(r: Ride): boolean {
-    const q = this.act, sp = Math.abs(r.speed), n = Math.round(r.slip / Math.PI), off = Math.abs(r.slip - n * Math.PI), Pl = G.player, bad = !!this.auto || !!q && (q.grab ? !q.off && this.tp > .5 : this.tp < .8) || off > .92 && sp > 2; if (this.air > .3) { G.snd.foot('land', .8); this.land = 1; Pl.shake = Math.max(Pl.shake, .12); }
+    const q = this.act, sp = Math.abs(r.speed), n = Math.round(r.slip / Math.PI), off = Math.abs(r.slip - n * Math.PI), Pl = G.player, across = off > .92 && sp > 2, /** Turned in the air with nothing but the original flips done: rolls off the way the board points, as it always did. */ turned = across && !q?.grab && !this.auto && this.combo.items.length === this.first, bad = !!this.auto || !!q && (q.grab ? !q.off && this.tp > .5 : this.tp < .8) || across && !turned; if (this.air > .3) { G.snd.foot('land', .8); this.land = 1; Pl.shake = Math.max(Pl.shake, .12); }
     this.air = this.since = 0; if (bad) return this.fall(r, this.f, sp);
-    const t = spun(this.spun, this.goofy); this.combo.turn(t.half, t.label, this.from); if (sp > 2) { r.slip -= n * Math.PI; if (n % 2) this.sw = !this.sw; if (off > .6) r.speed *= .8; } else { r.yaw += r.slip; r.slip = 0; }
+    if (turned) { r.yaw += r.slip; r.slip = 0; r.speed *= .75; }
+    else { const t = spun(this.spun, this.goofy); this.combo.turn(t.half, t.label, this.from); if (sp > 2) { r.slip -= n * Math.PI; if (n % 2) this.sw = !this.sw; if (off > .6) r.speed *= .8; } else { r.yaw += r.slip; r.slip = 0; } }
     this.act = this.next = undefined; this.tp = this.spin = this.spun = this.still = this.square = 0; this.turn.fill(0); this.spent.length = 0; return false;
   }
   /** The points are safe. XP is what it was when there were four tricks: those pay for the first time, everything else counts like a repeat. */
