@@ -51,6 +51,7 @@ Checked in the dev server, in Chromium:
 - Links by manual, revert, grind, wall ride, wallie and wall plant; falling by an unfinished flip, a held grab, a sideways landing and a lost balance; the board coming back after a fall.
 - Riding at every handrail, wall, bench and table around Red Square, the fountain and one bridge with a script: nobody got stuck or fell through the ground. One gap between two bridges did hold a rider in the air, `out()` now frees them.
 - 5 minutes of random keys in three places without an error.
+- The original keyboard controls, with the same key presses in the version before the tricks and in this one: the four flips, turning in the air, braking, 150 random rides in the old style, phone, talking, items (also in a race), map, photo, pause and getting off while rolling. Nothing is lost and nobody falls who did not fall before.
 - Two tabs on a local server: grind, kickflip, grab, manual, backflip and wall ride as the other player sees them.
 - A simulated Xbox controller: tricks, spins, D-pad, menu and getting off.
 - Time per frame for the board, average and worst: 0.3 and 0.8 ms.

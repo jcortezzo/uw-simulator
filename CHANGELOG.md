@@ -16,6 +16,14 @@ Notable changes to UW Simulator. Versions follow [Semantic Versioning](https://s
 - Baked light inside the library, for daylight and lamps separately.
 - Walls no longer go through a hidden geometry shader on Windows, which cost about 15 ms a frame on integrated graphics.
 
+### Skateboard
+
+- Flips, grabs, grinds, manuals, spins, wall rides, reverts, pumping and six special tricks, with a score for tricks linked into one run. The [guidebook](docs/GUIDEBOOK.md#skateboard) has them all, and so does Settings.
+- Keyboard: every key does what it did, `E`, `Shift` `E`, `Q` and `R` in the air included. The new tricks are on the arrow keys, `1`, `3` and `C`.
+- Controller: X, B, Y, LB, RB, LT, RT and the D-pad belong to the board while it rolls. Stop to get off, pause, take a photo, talk or open the phone. X still flips, now with a direction for a different flip, so the 360 flip moved from the left stick button to a direction.
+- One tap of `W` keeps the board rolling at the speed that used to need `Shift`. Holding `Space` rolls faster, and the jump comes when you let go, no longer by itself. In the air `A` and `D` spin the rider instead of steering.
+- After a fall the board comes back by itself.
+
 ## [1.0.0] - 2026-12-18
 
 The first open source release.
