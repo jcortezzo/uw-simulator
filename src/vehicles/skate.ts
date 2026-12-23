@@ -10,7 +10,7 @@ import { RAIL } from '../world/types';
 import { Flip, wallSeat, type RideState } from './ride';
 import { boardTrick, skatePose } from './skatepose';
 import { around, follow, nearest, standing, type Spot } from './rails';
-import { ACROSS, Balance, Combo, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir, type Grind, type Trick } from './tricks';
+import { ACROSS, Balance, Combo, Pump, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir, type Grind, type Trick } from './tricks';
 import { SkateHud } from './skatehud';
 import { trails } from './trail';
 import type { Ride } from './vehicles';
@@ -21,12 +21,12 @@ interface Wall { side: number; n: THREE.Vector3; d: number; t: number }
 const TAU = Math.PI * 2, STILL: Stick = { x: 0, y: 0 }, GRAVITY = 13.5, /** Fastest the rider can spin, radians a second. */ SPIN = 8.6, /** The board on its back. */ DARK = [.5, 0, 0], D = new THREE.Vector3(), ss = (t: number) => t * t * (3 - 2 * t);
 /** The player's board. Writes what other players see into the host's ride state. */
 export class Skate {
-  speed = 0; combo = new Combo(); private hud = new SkateHud(); private taps = new Taps(); private bal = new Balance(); private push = 0; private crouch = 0; private air = 0; private vy = -2; private land = 0; private popT = -1; /** Leaning to the left of the way ahead. */ private lean = 0; private pitch = 0; private roll = 0; private brake = 0; private slope = 0; private up = new THREE.Vector3(); private f = new THREE.Vector3(); st: RideState = { roll: 0, lean: 0, speed: 0, pushing: 0, air: 0, trick: 0, t: 0 };
+  speed = 0; combo = new Combo(); private hud = new SkateHud(); private taps = new Taps(); private bal = new Balance(); private pump = new Pump(); /** Shoulders turned into the carve while pumping. */ private sway = 0; private push = 0; private crouch = 0; private air = 0; private vy = -2; private land = 0; private popT = -1; /** Leaning to the left of the way ahead. */ private lean = 0; private pitch = 0; private roll = 0; private brake = 0; private slope = 0; private up = new THREE.Vector3(); private f = new THREE.Vector3(); st: RideState = { roll: 0, lean: 0, speed: 0, pushing: 0, air: 0, trick: 0, t: 0 };
   /** The flip or grab in the air: its versions, which one, seconds into it, and whether the hand is letting go. tp is how far through it is, turn how far the board itself has turned. */ private act?: { L: Trick[]; v: number; t: number; grab: boolean; off: boolean }; private tp = 0; private turn = [0, 0, 0]; private next?: { L: Trick[]; grab: boolean; t: number };
   /** Riding the other way round. */ private sw = false; /** Weight on the nose: the next pop is a nollie. */ private nose = false; private nol = false;
   /** The rider's spin and how far it has come since leaving the ground, a special that spins by itself, and a backflip. */ private spin = 0; private spun = 0; private held = 0; /** A and D were down when the rail ended, to keep the balance. They spin again once let go. */ private stale = false; /** The grind key is still down from the last rail. It has to be let go before it finds another. */ private stuck = false; private auto?: { left: number; rate: number }; private over = new Flip(); /** Where in the run this jump began. */ private from = 0; /** Time in which a slide straightens out after a rail. */ private square = 0;
   /** On two wheels: 1 on the back ones, -1 on the front ones. */ private man = 0; private tilt = 0; private ask = { k: 0, t: -9 }; /** Seconds since touching down, and seconds of just rolling with a run open. */ private since = 9; private still = 0; private rev = 0; private dip = 0; private want = -9;
-  private rail?: Rail; private wr?: Wall; private wk = 0; private wn = new THREE.Vector3(); private wd = 0; private ws = 1; /** Walls used since the ground. */ private spent: THREE.Vector3[] = []; /** After a fall: until when the board comes back by itself. */ private back = 0; /** Seconds of falling without getting any lower. */ private jam = 0;
+  private rail?: Rail; private wr?: Wall; private wk = 0; private wn = new THREE.Vector3(); private wd = 0; private ws = 1; /** Walls used since the ground. */ private spent: THREE.Vector3[] = []; /** After a fall: until when the board comes back by itself. */ private back = 0; /** Seconds of falling without getting any lower. */ private jam = 0; /** Seconds since the wheels last touched. */ private gap = 0;
   /** Right foot forward right now. */
   get goofy() { return (G.set.stance === 'goofy') !== this.sw; }
   start(r: Ride) {
@@ -37,7 +37,7 @@ export class Skate {
   stop() { if (this.combo.on) { if (G.player.ground && !this.man && !this.rail) this.bank(); else this.combo.drop(); } this.clear(); this.rail = this.wr = undefined; G.input.deck = false; this.hud.hide(); }
   /** Asked every frame off the board. True once after a fall, when the rider is up again and the board should come back. Until then the trick keys stay trick keys, so that ↑ does not open the phone. */
   again() { if (!this.back) return false; const up = !G.rag.down && G.player.mode === 'foot', wait = !up && G.t < this.back, ok = up && G.t < this.back && !G.player.frozen; G.input.deck = wait; if (!wait) this.back = 0; return ok; }
-  private clear() { this.act = this.next = this.auto = undefined; this.tp = this.spin = this.spun = this.held = this.man = this.rev = this.crouch = this.still = this.square = 0; this.turn.fill(0); this.over.reset(); this.nose = this.nol = false; this.want = this.ask.t = -9; this.taps.clear(); this.spent.length = 0; }
+  private clear() { this.pump.stop(); this.act = this.next = this.auto = undefined; this.tp = this.spin = this.spun = this.held = this.man = this.rev = this.crouch = this.still = this.square = 0; this.turn.fill(0); this.over.reset(); this.nose = this.nol = false; this.want = this.ask.t = -9; this.taps.clear(); this.spent.length = 0; }
   /** What goes out to other players. */
   wire() {
     const q = this.act, k = q?.L[q.v], on = this.man || this.rail, s = this.st, w = this.wk > .02 ? { wall: this.ws as 1, push: this.wk, wn: Math.atan2(this.wn.x, this.wn.z), wd: this.wd } : {}, at = this.rail ? { x: this.up.x, z: this.up.z } : {};
@@ -54,7 +54,7 @@ export class Skate {
     // slope and lean belong to the way ahead; the board may be turned across it
     const px = this.pitch * cs + this.lean * sn, lz = this.lean * cs - this.pitch * sn; g.position.copy(this.up); g.rotation.set(px, h, -lz, 'YXZ'); this.wk = this.wr ? Math.min(1, this.wk + dt * 6) : Math.max(0, this.wk - dt * 6); if (this.wk > 0) wallSeat(g, this.ws, this.wk, this.wn, this.wd); if (this.over.on) { this.over.step(dt, Pl.ground && this.vy <= 0); this.over.apply(g, .85); }
     const q = this.act, s = this.st, pop = this.popT >= 0 && this.popT < .34 ? .55 * Math.sin((this.popT / .34) ** .7 * Math.PI) : 0; if (!R) this.roll += r.speed * dt / (b.ax?.[2] ?? .06);
-    s.roll = this.roll; s.lean = lz; s.pitch = px; s.speed = sp; s.pushing = this.push; s.air = Pl.ground ? 0 : this.air; s.t = G.t; s.vy = this.vy; s.land = this.land; s.pop = this.nol ? -pop : pop; s.crouch = this.crouch; s.brake = this.brake; s.tk = q ? q.L[q.v].k : 0; s.tp = this.tp; s.goofy = this.goofy; s.tilt = this.tilt; s.bal = !!R || !!this.man; s.look = R ? -r.slip : undefined; s.feet = R?.g.ten ? TEN : this.nose ? NOLLIE : undefined; s.turn = R?.g.over ? DARK : this.turn;
+    s.roll = this.roll; s.lean = lz; s.pitch = px; s.speed = sp; s.pushing = this.push; s.air = Pl.ground ? 0 : this.air; s.t = G.t; s.vy = this.vy; s.land = this.land; s.pop = this.nol ? -pop : pop; s.crouch = this.crouch; s.brake = this.brake; s.tk = q ? q.L[q.v].k : 0; s.tp = this.tp; s.goofy = this.goofy; s.tilt = this.tilt; s.bal = !!R || !!this.man; s.look = R ? -r.slip : undefined; s.feet = R?.g.ten ? TEN : this.nose ? NOLLIE : undefined; s.pump = this.pump.flow * Math.sin(Math.min(1, this.pump.t / .5) * Math.PI); s.sway = this.sway = lerp(this.sway, -this.pump.side * this.pump.flow * .9, damp(9, dt)); r.fov = clamp((sp - 6.8) * 1.3, 0, 7); s.turn = R?.g.over ? DARK : this.turn;
     boardTrick(g.children[0], s); if (mesh) { const at = mesh.geometry.attributes.aRoll as THREE.InstancedBufferAttribute; at.array[0] = this.roll % (Math.PI * 10); at.needsUpdate = true; }
     Pl.person.play('Idle_Loop', .2); skatePose(Pl.person, b, g, s);
     if (R) G.snd.grind(clamp(sp / 9, .35, 1), R.metal); else G.snd.skid(this.rev ? .6 : this.brake > .5 && sp > 2 ? clamp(sp / 9, .3, .8) : 0); G.snd.roll('board', sp, Pl.ground && !R); G.s.stats.rolled = (G.s.stats.rolled ?? 0) + sp * dt;
@@ -67,17 +67,21 @@ export class Skate {
     const I = G.input, Pl = G.player, f = this.f, fast = I.held('sprint'), max = fast ? 9.5 : 6.8, Tr = G.world.T, slope = this.slope = Tr.at(r.pos.x + f.x, r.pos.z + f.z) - Tr.at(r.pos.x - f.x, r.pos.z - f.z), gnd = Pl.ground && this.vy <= 0;
     if (gnd && this.air > 0 && this.touchdown(r)) return true;
     // pushing: each push is one step off the board; only the part with the foot on the ground adds speed
-    if (gnd && a.y > .1 && !this.push && !this.man && r.speed < max * .92 && !this.crouch) this.push = .001;
-    if (this.push) { const was = this.push; this.push += dt / (fast ? .82 : 1.02); if (!gnd || this.man) this.push = 0; else if (this.push > .22 && was < .62) r.speed = Math.min(max, r.speed + (max * 1.15 - r.speed) * 1.5 * dt * a.y); if (this.push >= 1) this.push = gnd && a.y > .1 && r.speed < max * .92 ? .001 : 0; }
+    const step = gnd && a.y > .1 && !this.man && r.speed < max * .92 && !this.crouch && this.pump.flow < .5; /* nobody pumps with a foot on the ground */ if (step && !this.push) this.push = .001;
+    if (this.push) { const was = this.push; this.push += dt / (fast ? .82 : 1.02); if (!gnd || this.man) this.push = 0; else if (this.push > .22 && was < .62) r.speed = Math.max(r.speed, Math.min(max, r.speed + (max * 1.15 - r.speed) * 1.5 * dt * a.y)); if (this.push >= 1) this.push = step ? .001 : 0; }
     // S drags the tail to slow down, rolling down a slope speeds up, a crouch rolls a little faster, grass is slow going
     const drag = gnd && !this.man && a.y < -.1; this.brake = lerp(this.brake, drag ? 1 : 0, damp(8, dt)); if (drag) r.speed = r.speed > .2 ? Math.max(0, r.speed - 6.5 * dt) : Math.max(-1.2, r.speed - 1.5 * dt); if (this.crouch && gnd && r.speed > 2 && r.speed < max * 1.1) r.speed += 1.6 * dt;
     r.speed *= 1 - damp(.08, dt); if (gnd) r.speed -= slope * 2.4 * dt; if (gnd && Pl.surface() === 'grass' && !G.race.mine) r.speed *= 1 - damp(r.speed > 2 ? 1.2 : 0, dt); r.speed = clamp(r.speed, -2, 15);
     // carving: leaning on the heels or toes turns the board, tighter when slow
     const sp = Math.abs(r.speed), turn = gnd ? -a.x * lerp(2.4, 1.1, clamp(sp / 10, 0, 1)) * clamp(sp / 1.5, .3, 1) * (r.speed < -.1 ? -1 : 1) * (this.man ? .5 : 1) : 0; r.yaw += turn * dt; this.lean = lerp(this.lean, clamp(turn * sp * .05, -.4, .4), damp(7, dt));
+    // pumping: the rhythm may start while the last push ends, but only counts with both feet on the board
+    if (gnd && !this.man && !drag && r.speed > 1.5) { const add = this.pump.step(dt, a.x, r.speed); if (!this.push) { r.speed += add; if (add > .15) G.snd.foot('jump', .3 + this.pump.flow * .4); } } else this.pump.stop();
     if (gnd) { if (this.rolling(r, dt, a, live, sp)) return true; } else { this.flying(r, dt, a, live); if (this.rail || this.wr) return false; }
     f.set(Math.sin(r.yaw), 0, Math.cos(r.yaw)); const go = Pl.clear(f.x, f.z, r.speed * dt, .5, dt), m = Pl.move(D.set(f.x * go, this.vy * dt, f.z * go)), real = (m.x * f.x + m.z * f.z) / Math.max(dt, 1e-4);
     if (Math.abs(real) < Math.abs(r.speed) * .45 && Math.abs(r.speed) > 3.5) { if (r.speed > 7) { if (this.fall(r, f, r.speed)) return true; } else G.snd.crash(.3); Pl.shake = .3; r.speed *= -.15; } else if (Math.abs(real) < Math.abs(r.speed) * .7) r.speed = lerp(r.speed, real, damp(6, dt));
-    this.jam = !Pl.ground && this.vy < -5 && m.y > this.vy * dt * .2 ? this.jam + dt : 0; if (this.jam > .3) this.out(); Pl.unsink(); if (G.rag.ram(Pl.p, f, Math.abs(r.speed))) { emit('crime', { k: 'ram', x: Pl.p.x, z: Pl.p.z }); r.speed *= .8; Pl.shake = Math.max(Pl.shake, .25); } return false;
+    this.jam = !Pl.ground && this.vy < -5 && m.y > this.vy * dt * .2 ? this.jam + dt : 0; if (this.jam > .3) this.out(); Pl.unsink();
+    // touch can be lost for a frame, as where the ground is still loading. Only a longer gap is a drop; anything less would end every push and manual
+    this.gap = Pl.ground ? 0 : this.gap + dt; if (this.gap < .07 && !this.air && this.vy <= 0) Pl.ground = true; if (G.rag.ram(Pl.p, f, Math.abs(r.speed))) { emit('crime', { k: 'ram', x: Pl.p.x, z: Pl.p.z }); r.speed *= .8; Pl.shake = Math.max(Pl.shake, .25); } return false;
   }
   /** Wedged in mid-air, as between two bridges side by side: moves to the nearest place with room to stand. */
   private out() {

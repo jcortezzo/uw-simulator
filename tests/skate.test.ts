@@ -1,5 +1,5 @@
 // Skateboard tricks: which trick a key does, the points, the balance, finding rails, and the packet other players read.
-import { ACROSS, Balance, Combo, FLIPS, FULL, GRAB, GRABS, GRINDS, SPECIAL, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir } from '../src/vehicles/tricks';
+import { ACROSS, Balance, Combo, FLIPS, FULL, GRAB, GRABS, GRINDS, Pump, SPECIAL, TURNS, Taps, dirOf, pick, pickGrind, spun, type Dir } from '../src/vehicles/tricks';
 import { follow, nearest, onward } from '../src/vehicles/rails';
 import { RAIL } from '../src/world/types';
 import { SIZE, pack, unpack, type State } from '../src/net/proto';
@@ -41,6 +41,12 @@ export function spinsAreCountedInHalves() { ok(spun(0, false).half === 0 && spun
 export function balanceTipsAloneAndCanBeHeld() {
   let soon = 99, late = 0; for (let s = 0; s < 40; s++) { const b = new Balance(); b.start((s / 39 - .5) * .24, s * .16); let t = 0; while (b.step(1 / 60, 0) && t < 30) t += 1 / 60; soon = Math.min(soon, t); late = Math.max(late, t); const h = new Balance(); h.start((s / 39 - .5) * .24, s * .16); for (t = 0; t < 12; t += 1 / 60) ok(h.step(1 / 60, Math.abs(h.p) > .1 ? -Math.sign(h.p) : 0), `fell after ${t.toFixed(1)} s although balancing`); }
   ok(soon > 1 && late < 12, `falls after ${soon.toFixed(1)} to ${late.toFixed(1)} s with no hands`); return `${soon.toFixed(1)} to ${late.toFixed(1)} s`;
+}
+/** Rolls for sec seconds, losing speed as the board does, with the key at x(t). */
+const roll = (sec: number, speed: number, x: (t: number) => number) => { const p = new Pump(); for (let t = 0; t < sec; t += 1 / 60) speed = (speed + p.step(1 / 60, x(t), speed)) * Math.exp(-.08 / 60); return speed; }, swing = (beat: number) => (t: number) => Math.floor(t / beat) % 2 ? 1 : -1;
+export function pumpingNeedsARhythm() {
+  const good = roll(8, 6.8, swing(.5)), top = roll(40, 6.8, swing(.5)), slow = roll(5, 2, swing(.5)), none = roll(8, 6.8, () => 0); ok(good > 10 && good < 12, `8 s of pumping gave ${good.toFixed(1)} m/s`); ok(top < 12.5, `pumping never stops gaining: ${top.toFixed(1)}`); ok(slow > 6, 'cannot get going from a slow roll');
+  near(roll(8, 6.8, swing(.1)), none, 'mashing', .01); near(roll(8, 6.8, swing(1.3)), none, 'slow turns', .01); near(roll(8, 6.8, () => 1), none, 'one long turn', .01); ok(roll(1.5, 6.8, t => t < .4 ? -1 : t < .9 ? 1 : 0) - roll(1.5, 6.8, () => 0) < .5, 'steering around someone is a pump'); return `${good.toFixed(1)} m/s after 8 s, ${top.toFixed(1)} at most`;
 }
 
 const line = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, k: number = RAIL.metal) => [ax, ay, az, bx, by, bz, k];
