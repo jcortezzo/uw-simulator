@@ -40,6 +40,7 @@ The keys follow the classic console skating games: one key each for flips, grabs
 - Keys: the tricks share the arrows, E and Q with other actions. `Input.deck` says who gets them: the board while it rolls (over 1.1 m/s or in the air), the phone, talking and items otherwise. `clash()` tells the key settings which actions may share a key.
 - Others: the trick number grew from 3 to 5 bits of byte 25 (bits 2 to 4 and 6 to 7). 1 to 15 turn the board, 16 to 31 are grabs. With the ground flag set it means 1 nose up, 2 nose down, 3 on a rail. Older clients show the wrong trick or none. The server does not read these bits.
 - `skateBest` and `skateTip` in `stats` are new; old saves load as before.
+- Nothing else in the game should notice. XP is what it was with four tricks: those four pay for the first time, everything else counts like a repeat, at most 5 XP a run. Reset controls and changing a key on the Skateboard page only touch the board's keys.
 
 To try it: `tools/dev/skate.js` on a `?mute&debug` page plays keys at a fixed frame rate and takes picture sheets (`play`, `poses`, `rails`).
 
@@ -53,6 +54,7 @@ Checked in the dev server, in Chromium:
 - Two tabs on a local server: grind, kickflip, grab, manual, backflip and wall ride as the other player sees them.
 - A simulated Xbox controller: tricks, spins, D-pad, menu and getting off.
 - Time per frame for the board, average and worst: 0.3 and 0.8 ms.
+- Against the version before, with the same scripted keys: walking, sprinting, jumping, wall running, scooter, bike and car move identically; every other key and controller button does the same; the Controls page, the packets on foot and on a scooter, the map and its colliders are the same.
 
 Not checked:
 - A real controller, the sounds by ear (the grind is the skid recording at another speed), browsers other than Chromium, and how hard it feels to a person: balance, spin speed and jump height are first guesses, at the top of `skate.ts` and in `Balance`.

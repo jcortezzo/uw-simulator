@@ -1,12 +1,13 @@
 /** What a skateboarder sees: the run of tricks and its points at the bottom, the balance needle over the rider, and the score with the special meter under the campus name. */
 import { G } from '../core/ctx';
+import { arrows } from '../core/input';
 import { h } from '../ui/dom';
 import { FLIPS, GRABS, GRINDS, SPECIAL, type Combo, type Dir } from './tricks';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-US'), /** Tricks shown at once; the ones before are cut short. */ SHOWN = 6;
 /** What every direction does with each key, for the settings page. */
 export function trickList(): HTMLElement {
-  const I = G.input, K = I.pad.on ? { u: '↑', d: '↓', l: '←', r: '→' } : { u: I.label('fwd'), d: I.label('back'), l: I.label('left'), r: I.label('right') }, way = (d: string, by: string) => [...d].map(c => K[c as 'u']).join(by), jump = I.label('jump'), [flip, grab, grind] = (['kick', 'grab', 'grind'] as const).map(a => I.label(a));
+  const I = G.input, K = I.pad.on ? { u: '↑', d: '↓', l: '←', r: '→' } : { u: arrows(I.label('fwd')), d: arrows(I.label('back')), l: arrows(I.label('left')), r: arrows(I.label('right')) }, way = (d: string, by: string) => [...d].map(c => K[c as 'u']).join(by), jump = I.label('jump'), [flip, grab, grind] = (['kick', 'grab', 'grind'] as const).map(a => I.label(a));
   const box = h('div', 'tks'), t = h('table'), head = h('tr'), side = h('div'), cell = (L?: { n: string }[]) => { const c = h('td'); if (L) { c.append(L[0].n); if (L[1]) c.append(h('small', '', L.slice(1).map(q => q.n.replace(L[0].n, '').trim()).join(', '))); } return c; };
   for (const x of ['Hold', `${flip} flip`, `${grab} grab`, `${grind} grind`]) head.append(h('th', '', x)); t.append(head); for (const d of ['n', 'l', 'r', 'u', 'd', 'ul', 'ur', 'dl', 'dr', 'uu', 'dd'] as Dir[]) { const r = h('tr'), two = d === 'uu' || d === 'dd'; r.append(h('td', '', d === 'n' ? 'Nothing' : way(d, two ? ', ' : ' + ')), cell(FLIPS[d]), cell(GRABS[d]), cell([GRINDS[d]])); t.append(r); }
   const say = (a: string, b: string) => { const p = h('p'); p.append(h('b', '', a), ' ' + b); side.append(p); }, S = (Object.entries(SPECIAL) as [keyof typeof SPECIAL, Record<string, { n: string }>][]).flatMap(([k, L]) => Object.entries(L).map(([d, q]) => `${q.n}: ${way(d, ', ')}, ${k === 'kick' ? flip : k === 'grab' ? grab : grind}`));
@@ -30,6 +31,6 @@ export class SkateHud {
   won(total: number, items: { n: string; hot: boolean }[], record: boolean) { if (!this.made) return; this.show({ items }, num(total) + (record && total >= 1000 ? ' · best yet' : '')); this.run.className = 'skt sh bs won'; this.left = 1.8; this.key = ''; }
   /** The run is lost. */
   lost() { if (!this.made || this.run.hidden) return; this.pts.textContent = 'Lost it'; this.run.className = 'skt sh bs lost'; this.left = 1.6; this.key = ''; }
-  /** Off the board. Keeps a lost run on screen until its time is up. */
-  hide() { if (!this.made) return; this.box.hidden = this.bal.hidden = true; const e = this.run; if (this.left > 0) setTimeout(() => { if (!G.veh.cur) e.hidden = true; }, this.left * 1000); else e.hidden = true; }
+  /** Off the board. Only a run lost in a fall stays on screen until its time is up. */
+  hide() { if (!this.made) return; this.box.hidden = this.bal.hidden = true; const e = this.run; if (this.left > 0 && e.classList.contains('lost')) setTimeout(() => { if (!G.veh.cur) e.hidden = true; }, this.left * 1000); else e.hidden = true; }
 }

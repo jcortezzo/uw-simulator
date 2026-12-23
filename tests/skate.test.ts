@@ -3,7 +3,7 @@ import { ACROSS, Balance, Combo, FLIPS, FULL, GRAB, GRABS, GRINDS, Pump, SPECIAL
 import { follow, nearest, onward } from '../src/vehicles/rails';
 import { RAIL } from '../src/world/types';
 import { SIZE, pack, unpack, type State } from '../src/net/proto';
-import { ACTIONS, DEFAULT_KEYS, clash, type Action } from '../src/core/input';
+import { ACTIONS, DEFAULT_KEYS, TRICKS, clash, type Action } from '../src/core/input';
 // @ts-ignore plain JavaScript
 import { cleanState } from '../server/validate.js';
 // @ts-ignore plain JavaScript
@@ -66,5 +66,8 @@ export function othersSeeEveryTrick() {
   const ref = new Referee(null); ref.check(Buffer.from(pack({ ...base, tk: 0 })), 1000);
   for (let tk = 0; tk < 32; tk++) for (const goofy of [false, true]) for (const gear of [false, true]) { const b = pack({ ...base, tk, goofy, gear }), s = unpack(new DataView(b), 0, 1000); ok(b.byteLength === SIZE && s.tk === tk && s.goofy === goofy && !s.body, `trick ${tk} arrived as ${s.tk}`); near(s.trick, 1.5, 'how far through'); ok(cleanState(Buffer.from(b)), 'the server refused it'); ok((new Uint8Array(b)[25] & 2) === (gear ? 2 : 0), `trick ${tk} looks like flying gear to the server`); if (!gear) ok(ref.check(Buffer.from(b), 1100), 'the server sent the rider back'); }
 }
-/** Tricks share keys with other actions on purpose, but never with one that is needed at the same moment. */
-export function keysThatClashDiffer() { const K = Object.keys(ACTIONS) as Action[]; for (const a of K) for (const b of K) ok(a >= b || DEFAULT_KEYS[a] !== DEFAULT_KEYS[b] || !clash(a, b), `${a} and ${b} are both on ${DEFAULT_KEYS[a]}`); ok(clash('kick', 'grab') && clash('kick', 'fwd') && !clash('grind', 'phone') && !clash('spinL', 'sab'), 'the rule itself'); return K.length; }
+/** Tricks share keys with other actions on purpose, but never with one that a rider needs at the same moment. */
+export function keysThatClashDiffer() {
+  const K = Object.keys(ACTIONS) as Action[], riding: Action[] = ['fwd', 'back', 'left', 'right', 'sprint', 'jump', 'ride', 'cam', 'cancel']; for (const a of K) for (const b of K) ok(a >= b || DEFAULT_KEYS[a] !== DEFAULT_KEYS[b] || !clash(a, b), `${a} and ${b} are both on ${DEFAULT_KEYS[a]}`);
+  for (const t of TRICKS) for (const r of riding) ok(DEFAULT_KEYS[t] !== DEFAULT_KEYS[r], `${t} is on the key for ${r}`); ok(clash('kick', 'grab') && clash('fwd', 'phone') && !clash('kick', 'fwd') && !clash('grind', 'phone'), 'choosing a key for a trick would move another key of the game'); return K.length;
+}

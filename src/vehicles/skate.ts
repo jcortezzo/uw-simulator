@@ -34,7 +34,7 @@ export class Skate {
     if (!G.s.stats.skateTip) { G.s.stats.skateTip = 1; const L = (a: 'kick' | 'grab' | 'grind' | 'jump' | 'fwd') => G.input.label(a); G.ui.toast(`Tap ${G.input.pad.on ? 'up' : L('fwd')} to get rolling. Hold ${L('jump')} to go faster and let go to ollie. In the air ${L('kick')} flips, ${L('grab')} grabs and ${L('grind')} grinds, with a direction for a different trick.`, 'note', 'Skateboard'); }
   }
   /** Off the board, by choice or not. */
-  stop() { if (this.combo.on) { if (G.player.ground && !this.man && !this.rail) this.bank(); else this.combo.drop(); } this.clear(); this.rail = this.wr = undefined; G.input.deck = false; this.hud.hide(); }
+  stop() { if (this.combo.on) { if (G.player.ground && !this.man && !this.rail) this.bank(); else this.combo.drop(); } this.clear(); this.rail = this.wr = undefined; G.input.deck = false; this.hud.hide(); G.snd.scrape(0); }
   /** Asked every frame off the board. True once after a fall, when the rider is up again and the board should come back. Until then the trick keys stay trick keys, so that ↑ does not open the phone. */
   again() { if (!this.back) return false; const up = !G.rag.down && G.player.mode === 'foot', wait = !up && G.t < this.back, ok = up && G.t < this.back && !G.player.frozen; G.input.deck = wait; if (!wait) this.back = 0; return ok; }
   private clear() { this.pump.stop(); this.act = this.next = this.auto = undefined; this.tp = this.spin = this.spun = this.held = this.man = this.rev = this.crouch = this.still = this.square = 0; this.turn.fill(0); this.over.reset(); this.nose = this.nol = false; this.want = this.ask.t = -9; this.taps.clear(); this.spent.length = 0; }
@@ -57,7 +57,7 @@ export class Skate {
     s.roll = this.roll; s.lean = lz; s.pitch = px; s.speed = sp; s.pushing = this.push; s.air = Pl.ground ? 0 : this.air; s.t = G.t; s.vy = this.vy; s.land = this.land; s.pop = this.nol ? -pop : pop; s.crouch = this.crouch; s.brake = this.brake; s.tk = q ? q.L[q.v].k : 0; s.tp = this.tp; s.goofy = this.goofy; s.tilt = this.tilt; s.bal = !!R || !!this.man; s.look = R ? -r.slip : undefined; s.feet = R?.g.ten ? TEN : this.nose ? NOLLIE : undefined; s.pump = this.pump.flow * Math.sin(Math.min(1, this.pump.t / .5) * Math.PI); s.sway = this.sway = lerp(this.sway, -this.pump.side * this.pump.flow * .9, damp(9, dt)); r.fov = clamp((sp - 8.5) * 2, 0, 8); s.turn = R?.g.over ? DARK : this.turn;
     boardTrick(g.children[0], s); if (mesh) { const at = mesh.geometry.attributes.aRoll as THREE.InstancedBufferAttribute; at.array[0] = this.roll % (Math.PI * 10); at.needsUpdate = true; }
     Pl.person.play('Idle_Loop', .2); skatePose(Pl.person, b, g, s);
-    if (R) G.snd.grind(clamp(sp / 9, .35, 1), R.metal); else G.snd.skid(this.rev ? .6 : this.brake > .5 && sp > 2 ? clamp(sp / 9, .3, .8) : 0); G.snd.roll('board', sp, Pl.ground && !R); G.s.stats.rolled = (G.s.stats.rolled ?? 0) + sp * dt;
+    if (R) G.snd.scrape(clamp(sp / 9, .35, 1) * .8, R.metal ? 1.7 : .8); else G.snd.scrape(this.rev ? .6 : this.brake > .5 && sp > 2 ? clamp(sp / 9, .3, .8) : 0); G.snd.roll('board', sp, Pl.ground && !R); G.s.stats.rolled = (G.s.stats.rolled ?? 0) + sp * dt;
     I.deck = live && (sp > 1.1 || !Pl.ground || !!R || this.crouch > 0 || this.air > 0); C.tick(dt); this.hud.update(C, dt, R ? 'x' : this.man ? 'y' : '', R ? this.bal.p : this.bal.p * this.man);
   }
 
@@ -155,10 +155,10 @@ export class Skate {
     const t = spun(this.spun, this.goofy); this.combo.turn(t.half, t.label, this.from); if (sp > 2) { r.slip -= n * Math.PI; if (n % 2) this.sw = !this.sw; if (off > .6) r.speed *= .8; } else { r.yaw += r.slip; r.slip = 0; }
     this.act = this.next = undefined; this.tp = this.spin = this.spun = this.still = this.square = 0; this.turn.fill(0); this.spent.length = 0; return false;
   }
-  /** The points are safe. New tricks pay XP. */
+  /** The points are safe. XP is what it was when there were four tricks: those pay for the first time, everything else counts like a repeat. */
   private bank() {
     const { total, list, record } = this.combo.bank(), s = G.s.stats; this.still = 0; if (!list.length) return; this.hud.won(total, list, record); G.game.trick(list.length); s.skateBest = Math.max(s.skateBest ?? 0, total);
-    let known = 0; for (const id of new Set(list.map(i => i.id))) if (G.s.firsts.includes('trick:' + id)) known++; else G.econ.reward('trick', id); if (known) G.econ.xp(Math.min(known, 10)); if (total >= 3000) G.snd.ui('good');
+    let more = 0; for (const id of new Set(list.map(i => i.id))) { const old = FIRST[id]; if (old && !G.s.firsts.includes('trick:' + old)) G.econ.reward('trick', old); else more++; } if (more) G.econ.xp(Math.min(more, 5)); if (total >= 3000) G.snd.ui('good');
   }
   /** Loses the run. Off the board and tumbling: true. Where nobody may fall (a race, or right after the last fall) it only costs speed: false. */
   private fall(r: Ride, f: THREE.Vector3, speed: number) {
@@ -220,5 +220,7 @@ export class Skate {
     const s = h.normal.x * f.x + h.normal.z * f.z > 0 ? -1 : 1; r.yaw = Math.atan2(h.normal.x * s, h.normal.z * s); r.slip += Math.PI; r.speed = Math.max(4.5, r.speed * .85); this.vy = 5.2; this.popT = 0; this.spent.length = 0; this.combo.add('Wallplant', this.worth(300), this.call('Wallplant')); G.snd.foot('land', .9); return true;
   }
 }
+/** The four tricks that pay XP the first time, with the names saved games know them by. */
+const FIRST: Record<string, string> = { Kickflip: 'Kickflip', Heelflip: 'Heelflip', 'Pop Shove-It': 'Pop shove-it', '360 Flip': '360 flip' };
 /** Where the feet go with the weight on the nose, and with both feet hanging over it. */
 const NOLLIE: [number, number] = [.33, -.02], TEN: [number, number] = [.36, .2];
