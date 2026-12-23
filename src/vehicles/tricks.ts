@@ -111,13 +111,13 @@ export class Combo {
 /** Half turns in a spin and what to call them. A spin that turns the chest to the way ahead is frontside. Landing up to 52 degrees short still counts. */
 export function spun(a: number, goofy: boolean) { const half = Math.floor((Math.abs(a) + .91) / Math.PI); return { half, label: half ? `${a > 0 !== goofy ? 'FS' : 'BS'} ${half * 180}` : '' }; }
 
-/** Pumping: swinging from one carve into the other in rhythm drives the board on without a push, and faster than pushing can. */
+/** Pumping: swinging from one carve into the other in rhythm drives the board on without a push, and faster than pushing or crouching can. */
 export class Pump {
   /** How well the rhythm is kept, 0 to 1. The first swing counts little, the third in full, so that steering around something is not a pump. */ flow = 0; /** The side leaned to last: 1 right, -1 left. */ side = 0; /** Seconds since the last swing. */ t = 9;
   /** x: the key held, -1 to 1. Returns how much faster the board gets this frame, in metres a second. A swing every 0.35 to 0.75 seconds is best; mashing and slow turns do nothing. */
   step(dt: number, x: number, speed: number) {
     this.t += dt; if (this.t > 1.1) this.flow = 0; const s = Math.abs(x) > .5 ? Math.sign(x) : 0; if (!s || s === this.side) return 0;
-    const k = (v: number) => Math.min(1, Math.max(0, v)), beat = this.side ? k((this.t - .2) / .15) * k((1.1 - this.t) / .35) : 0; this.side = s; this.t = 0; this.flow = beat ? Math.min(1, this.flow + .4) : 0; return k((14.5 - speed) * .17) * beat * this.flow;
+    const k = (v: number) => Math.min(1, Math.max(0, v)), beat = this.side ? k((this.t - .2) / .15) * k((1.1 - this.t) / .35) : 0; this.side = s; this.t = 0; this.flow = beat ? Math.min(1, this.flow + .4) : 0; return k((16.5 - speed) * .17) * beat * this.flow;
   }
   stop() { this.flow = this.side = 0; this.t = 9; }
 }

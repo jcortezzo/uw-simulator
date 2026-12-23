@@ -45,7 +45,7 @@ export function balanceTipsAloneAndCanBeHeld() {
 /** Rolls for sec seconds, losing speed as the board does, with the key at x(t). */
 const roll = (sec: number, speed: number, x: (t: number) => number) => { const p = new Pump(); for (let t = 0; t < sec; t += 1 / 60) speed = (speed + p.step(1 / 60, x(t), speed)) * Math.exp(-.08 / 60); return speed; }, swing = (beat: number) => (t: number) => Math.floor(t / beat) % 2 ? 1 : -1;
 export function pumpingNeedsARhythm() {
-  const good = roll(8, 6.8, swing(.5)), top = roll(40, 6.8, swing(.5)), slow = roll(5, 2, swing(.5)), none = roll(8, 6.8, () => 0); ok(good > 10 && good < 12, `8 s of pumping gave ${good.toFixed(1)} m/s`); ok(top < 12.5, `pumping never stops gaining: ${top.toFixed(1)}`); ok(slow > 6, 'cannot get going from a slow roll');
+  const good = roll(8, 6.8, swing(.5)), top = roll(40, 6.8, swing(.5)), slow = roll(5, 2, swing(.5)), none = roll(8, 6.8, () => 0); ok(good > 11.5 && good < 13.5, `8 s of pumping gave ${good.toFixed(1)} m/s`); ok(top < 14, `pumping never stops gaining: ${top.toFixed(1)}`); ok(slow > 6, 'cannot get going from a slow roll');
   near(roll(8, 6.8, swing(.1)), none, 'mashing', .01); near(roll(8, 6.8, swing(1.3)), none, 'slow turns', .01); near(roll(8, 6.8, () => 1), none, 'one long turn', .01); ok(roll(1.5, 6.8, t => t < .4 ? -1 : t < .9 ? 1 : 0) - roll(1.5, 6.8, () => 0) < .5, 'steering around someone is a pump'); return `${good.toFixed(1)} m/s after 8 s, ${top.toFixed(1)} at most`;
 }
 

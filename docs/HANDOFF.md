@@ -33,7 +33,7 @@ Frame times at 1920x1080, medium quality, in the test pane, processor and graphi
 The keys follow the classic console skating games: one key each for flips, grabs and grinds, and the direction held picks the trick. This replaces the four tricks on E, Q and R. The list for players is in the guidebook and in Settings, under Skateboard.
 
 - `src/vehicles/tricks.ts`: the trick tables, scoring (`Combo`), the balance needle, pumping (`Pump`) and double taps. No drawing and no world, so `tests/skate.test.ts` runs it alone. A new trick is a line in a table; a new way for the board to turn also needs a line in `TURNS`.
-- `src/vehicles/skate.ts`: riding. `r.yaw` is the way the board travels and `r.slip` how far the rider is turned from it, so spinning in the air does not steer. Landing half a turn round sets `sw` (switch).
+- `src/vehicles/skate.ts`: riding. `r.yaw` is the way the board travels and `r.slip` how far the rider is turned from it, so spinning in the air does not steer. Landing half a turn round sets `sw` (switch). `go` is set by a tap of W and keeps the rider pushing up to `CRUISE`; braking to a stop, a wall or leaning on something clears it. Holding jump crouches and rolls faster, as in the old games.
 - `src/vehicles/skatepose.ts`: how the board and the rider look, for the player and for others. Each grab is one line of numbers in `GRIPS`.
 - `src/vehicles/rails.ts`: what can be ground. The map worker (`gen.worker.ts`) writes a line for every handrail, wall, fence under 1.8 m, bridge side and kerb while it draws them, `landmarks.ts` for the library terrace and the fountain. Benches, picnic tables and blocks are worked out from where they stand. Anything new becomes grindable by pushing `RAIL.size` numbers to one of those lists.
 - `src/vehicles/skatehud.ts`: the score, the needle and the trick list in Settings.
@@ -45,7 +45,8 @@ To try it: `tools/dev/skate.js` on a `?mute&debug` page plays keys at a fixed fr
 
 Checked in the dev server, in Chromium:
 - Every flip, grab, grind and special trick with the real keys, their names and points, and all 16 grabs and 12 grinds by eye.
-- Pumping, on level ground in Red Square: from 15 mph to 26 in six seconds, 25 with W held, 23 with a sloppy rhythm; nothing from mashing or slow turns.
+- Speed, on level ground in Red Square, with the keys and with a simulated controller: one tap of W reaches 20 mph in four seconds and stays there, S stops the board and it waits. A held crouch gets to 25. Pumping gets to 27 in five seconds and to about 30 in the end; mashing and slow turns add nothing.
+- Riding into a wall: bounced back at cruising speed, thrown off when faster.
 - Links by manual, revert, grind, wall ride, wallie and wall plant; falling by an unfinished flip, a held grab, a sideways landing and a lost balance; the board coming back after a fall.
 - Riding at every handrail, wall, bench and table around Red Square, the fountain and one bridge with a script: nobody got stuck or fell through the ground. One gap between two bridges did hold a rider in the air, `out()` now frees them.
 - 5 minutes of random keys in three places without an error.

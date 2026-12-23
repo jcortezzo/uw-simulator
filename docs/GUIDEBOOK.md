@@ -46,7 +46,7 @@ Every key can be changed in Settings.
 |---|---|---|
 | `W` `A` `S` `D` | Move | Left stick |
 | Mouse | Look | Right stick |
-| `Shift` | Sprint, drift, push harder on a board | Left stick press |
+| `Shift` | Sprint, drift | Left stick press |
 | `Alt` | Walk slowly | |
 | `Space` | Jump, ollie | A |
 | `Space` + `X` | Backflip | A + RB |
@@ -103,11 +103,11 @@ Press `F` with nothing nearby. The keys work like the classic console skating ga
 
 | Key | On the board | Controller |
 |---|---|---|
-| `W` | Push (`Shift` pushes harder) | Left stick |
-| `S` | Drag the tail to slow down | Left stick |
+| Tap `W` | Get rolling. The rider keeps pushing by themselves, at about 20 mph | Left stick |
+| `S` | Brake. Once stopped, the board waits for `W` | Left stick |
 | `A` `D` | Carve. In the air, hold to spin | Left stick |
-| `A` `D` `A` `D` in rhythm | Pump: each swing adds speed, up to about 26 mph. Pushing reaches 15, with `Shift` 21 | Left stick |
-| Hold and release `Space` | Ollie. A longer crouch pops higher | A |
+| `A` `D` `A` `D` in rhythm | Pump: each swing adds speed, up to about 30 mph | Left stick |
+| Hold `Space` | Crouch and go faster, up to about 25 mph. Let go to ollie. A longer crouch pops higher | A |
 | `←` in the air | Flip trick | X |
 | `→` in the air | Grab, for as long as you hold it | B |
 | `↑` in the air | Grind the nearest rail, ledge, bench or kerb, or ride the wall beside you | Y |
