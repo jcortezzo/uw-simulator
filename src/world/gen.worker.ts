@@ -1,6 +1,6 @@
 /** Builds one 128 m chunk off the main thread: terrain, surface masks, architecture mesh, colliders, scatter. */
 import { ShapeUtils, Vector2 } from 'three';
-import { Terrain, Relief, levels, pts, areaOf, inPoly, hash, Rng, type WorldMeta, type ChunkData, type BData, type RData } from './types';
+import { RAIL, Terrain, Relief, levels, pts, areaOf, inPoly, hash, Rng, type WorldMeta, type ChunkData, type BData, type RData } from './types';
 import { Geo, Col, rgb, casters, type V3, type GeoOut } from './geo';
 import { STYLES, SID, PLAIN, GLASS, SIGN, layer, bays } from './spec';
 import { Dresser, dress, hasFront, looks } from './ave';
@@ -10,7 +10,7 @@ import { campusLooks, extrasOf, sideOf } from './campus';
 import { facOf, facLooks, edges, facade, specialRoof, upper } from './facades';
 
 export interface GenReq { id: number; cx: number; cz: number; near: boolean; /** Ground only: no map data exists here. */ wild?: boolean; skip: number[]; signs: { b: number; x: number; z: number; nx: number; nz: number; c: string; i: number }[] }
-export interface GenRes { id: number; cx: number; cz: number; near: boolean; data: ChunkData; terrain: { pos: Float32Array; nor: Float32Array; idx: Uint32Array }; tn: number; t1: Uint8Array; t2: Uint8Array; t3: Uint8Array; arch: GeoOut; /** Index of what casts a shadow, near chunks only. */ cast?: Uint32Array; col?: { v: Float32Array; i: Uint32Array }; scatter: number[]; ranges: number[] }
+export interface GenRes { id: number; cx: number; cz: number; near: boolean; data: ChunkData; terrain: { pos: Float32Array; nor: Float32Array; idx: Uint32Array }; tn: number; t1: Uint8Array; t2: Uint8Array; t3: Uint8Array; arch: GeoOut; /** Index of what casts a shadow, near chunks only. */ cast?: Uint32Array; col?: { v: Float32Array; i: Uint32Array }; scatter: number[]; ranges: number[]; /** Edges a skateboard can grind, near chunks only: see RAIL in types.ts. */ rails: Float32Array }
 
 let W: WorldMeta, T: Terrain, base = '', aveSign = 0;
 const CH = 128, CONC: V3 = [176, 172, 163], P = (l: Parameters<typeof layer>[0]) => PLAIN + layer(l);
@@ -211,7 +211,7 @@ function terrainMesh(cx: number, cz: number, n: number) {
   return { pos, nor, idx: new Uint32Array(idx) };
 }
 
-function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: number[], cx: number, cz: number) {
+function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: number[], rails: number[], cx: number, cz: number) {
   for (const b of d.d ?? []) { // bridge decks
     const n = b.p.length / 3, hw = b.w / 2, foot = b.w < 6, rd = !foot && ['pri', 'sec', 'ter', 'unc', 'res', 'mot'].includes(b.c), q = Array.from({ length: n }, (_, i): V3 => [b.p[i * 3], b.p[i * 3 + 1] + .05, b.p[i * 3 + 2]]);
     const nrm = q.map((_, i) => { const A = q[Math.max(0, i - 1)], B = q[Math.min(n - 1, i + 1)], l = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1; return [-(B[2] - A[2]) / l, (B[0] - A[0]) / l]; });
@@ -231,8 +231,8 @@ function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: n
       for (const s of [1, -1]) {
         const nx = nrm[i][0] * s, nz = nrm[i][1] * s; g.quad(e(i, s * hw, -th), e(i + 1, s * hw, -th), e(i + 1, s * hw, .02), e(i, s * hw, .02), [nx, 0, nz], [0, 0, L, 0, L, th, 0, th]);
         if (foot && near) { // two rails on posts every few feet
-          g.set(P('metal'), [70, 74, 78]); const A = e(i, s * (hw - .05)), B = e(i + 1, s * (hw - .05)), m = Math.max(1, Math.round(L / 1.8)); for (const y of [.5, .78, 1.06]) g.beam([A[0], A[1] + y, A[2]], [B[0], B[1] + y, B[2]], y > 1 ? .07 : .04); for (let k = i ? 1 : 0; k <= m; k++) { const t = k / m; g.box(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - .1, A[2] + (B[2] - A[2]) * t, .06, 1.17, .06); } }
-        else if (!foot) { g.set(P('concrete'), CONC); const a = e(i, s * hw), c = e(i + 1, s * hw), a2 = e(i, s * (hw - .25)), c2 = e(i + 1, s * (hw - .25)); for (const [A, B, sg] of [[a, c, 1], [a2, c2, -1]] as const) g.quad(A as V3, B as V3, [B[0], B[1] + .85, B[2]], [A[0], A[1] + .85, A[2]], [nx * sg, 0, nz * sg], [0, 0, L, 0, L, .85, 0, .85]); g.quad([a[0], a[1] + .85, a[2]], [c[0], c[1] + .85, c[2]], [c2[0], c2[1] + .85, c2[2]], [a2[0], a2[1] + .85, a2[2]], [0, 1, 0], [0, 0, L, 0, L, .25, 0, .25]); }
+          g.set(P('metal'), [70, 74, 78]); const A = e(i, s * (hw - .05)), B = e(i + 1, s * (hw - .05)), m = Math.max(1, Math.round(L / 1.8)); for (const y of [.5, .78, 1.06]) g.beam([A[0], A[1] + y, A[2]], [B[0], B[1] + y, B[2]], y > 1 ? .07 : .04); rails.push(A[0], A[1] + 1.1, A[2], B[0], B[1] + 1.1, B[2], RAIL.metal); for (let k = i ? 1 : 0; k <= m; k++) { const t = k / m; g.box(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - .1, A[2] + (B[2] - A[2]) * t, .06, 1.17, .06); } }
+        else if (!foot) { if (near) rails.push(...e(i, s * (hw - .2), .85), ...e(i + 1, s * (hw - .2), .85), RAIL.stone); g.set(P('concrete'), CONC); const a = e(i, s * hw), c = e(i + 1, s * hw), a2 = e(i, s * (hw - .25)), c2 = e(i + 1, s * (hw - .25)); for (const [A, B, sg] of [[a, c, 1], [a2, c2, -1]] as const) g.quad(A as V3, B as V3, [B[0], B[1] + .85, B[2]], [A[0], A[1] + .85, A[2]], [nx * sg, 0, nz * sg], [0, 0, L, 0, L, .85, 0, .85]); g.quad([a[0], a[1] + .85, a[2]], [c[0], c[1] + .85, c[2]], [c2[0], c2[1] + .85, c2[2]], [a2[0], a2[1] + .85, a2[2]], [0, 1, 0], [0, 0, L, 0, L, .25, 0, .25]); }
         col?.quad(e(i, s * hw, -.2), e(i + 1, s * hw, -.2), e(i + 1, s * hw, 1.2), e(i, s * hw, 1.2)); g.set(P('concrete'), CONC);
       }
       acc += L; const gy = T.at(q[i][0], q[i][2]); if (acc > 22 && q[i][1] - gy > 4 && !(foot && (d.r ?? []).some(r => !['foo', 'pat', 'ste', 'ped', 'cyc'].includes(r.c) && pts(r.p).some((B, j, l) => { if (!j) return false; const A = l[j - 1], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((q[i][0] - A[0]) * dx + (q[i][2] - A[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q[i][0] - A[0] - dx * t, q[i][2] - A[1] - dz * t) < r.w / 2 + .8; })))) { /* no footbridge column stands in a roadway */ acc = 0; for (const s of foot ? [0] : [-.6, .6]) { const c = e(i, s * hw); g.box(c[0], gy - 2, c[2], foot ? .6 : 1.3, q[i][1] - gy + 2 - th, foot ? .6 : 1.3); col?.box(c[0], gy - 2, c[2], foot ? .6 : 1.3, q[i][1] - gy + 2 - th, foot ? .6 : 1.3); } }
@@ -247,7 +247,7 @@ function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: n
     for (let i = 0; i < n; i++) { const c = at((i + .5) * L / n), yy = Math.max(ya + rise * (i + (rise > 0 ? 1 : 0)) / n, T.at(c[0], c[1])) + .03; g.box(c[0], yy - .7, c[1], L / n + .02, .7, s.w, c[2], c[3]); }
     if (Math.abs(rise) > .45) { // one handrail down each side, carried by posts that stand on the steps
       const m = Math.max(1, Math.round(L / 1.35)), top = (t: number) => { const c = at(Math.min(L - .01, t)), k = Math.min(n - 1, Math.floor(t / L * n)); return { c, y: Math.max(ya + rise * (k + (rise > 0 ? 1 : 0)) / n, T.at(c[0], c[1])) + .03 }; };
-      g.set(P('metal'), [58, 60, 64]); for (const e of [1, -1]) { let was: V3 | null = null; for (let i = 0; i <= m; i++) { const q = top(Math.min(L - .08, Math.max(.08, L * i / m))), o = e * (s.w / 2 - .09), x = q.c[0] - q.c[3] * o, z = q.c[1] + q.c[2] * o, y = Math.max(q.y, T.at(x, z)), r: V3 = [x, y + .92, z]; g.box(x, y - .25, z, .05, 1.17, .05, q.c[2], q.c[3]); if (was) { g.beam(was, r, .055); g.beam([was[0], was[1] - .42, was[2]], [r[0], r[1] - .42, r[2]], .035); } was = r; } }
+      g.set(P('metal'), [58, 60, 64]); for (const e of [1, -1]) { let was: V3 | null = null; for (let i = 0; i <= m; i++) { const q = top(Math.min(L - .08, Math.max(.08, L * i / m))), o = e * (s.w / 2 - .09), x = q.c[0] - q.c[3] * o, z = q.c[1] + q.c[2] * o, y = Math.max(q.y, T.at(x, z)), r: V3 = [x, y + .92, z]; g.box(x, y - .25, z, .05, 1.17, .05, q.c[2], q.c[3]); if (was) { rails.push(was[0], was[1] + .03, was[2], r[0], r[1] + .03, r[2], RAIL.metal); g.beam(was, r, .055); g.beam([was[0], was[1] - .42, was[2]], [r[0], r[1] - .42, r[2]], .035); } was = r; } }
     }
     for (let i = 0; i < n; i++) { const u = at(i * L / n), v = at((i + 1) * L / n), h = s.w / 2, y = (w: number, k: number, c: [number, number, number, number]) => Math.max(ya + rise * k / n, T.at(c[0] - c[3] * w, c[1] + c[2] * w)) + .04; col?.quad([u[0] - u[3] * h, y(h, i, u), u[1] + u[2] * h], [v[0] - v[3] * h, y(h, i + 1, v), v[1] + v[2] * h], [v[0] + v[3] * h, y(-h, i + 1, v), v[1] - v[2] * h], [u[0] + u[3] * h, y(-h, i, u), u[1] - u[2] * h]); }
   }
@@ -257,8 +257,8 @@ function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: n
       const [ax, az] = q[i], [bx, bz] = q[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < .1) continue; const ux = (bx - ax) / L, uz = (bz - az) / L, n = Math.ceil(L / 2.4), s = L / n;
       for (let k = 0; k < n; k++) {
         const x = ax + ux * s * (k + .5), z = az + uz * s * (k + .5), y = Math.min(T.at(x - ux * s / 2, z - uz * s / 2), T.at(x + ux * s / 2, z + uz * s / 2));
-        if (w.k === 'wall') { g.set(P('concrete'), [172, 167, 156]); g.box(x, y - .5, z, s, w.h + .5, .3, ux, uz); g.set(P('concrete'), [190, 186, 176]); g.box(x, y + w.h, z, s, .08, .38, ux, uz); col?.box(x, y - .5, z, s, w.h + .6, .3, ux, uz); }
-        else if (w.k === 'fence') { g.set(P('metal'), [62, 66, 68]); g.box(x - ux * s / 2, y - .2, z - uz * s / 2, .07, w.h + .25, .07, ux, uz); for (const f of [.12, .95]) g.box(x, y + w.h * f, z, s, .05, .04, ux, uz, true); for (let e = 0; e < 8; e++) g.box(x + ux * s * ((e + .5) / 8 - .5), y + w.h * .12, z + uz * s * ((e + .5) / 8 - .5), .022, w.h * .85, .022, ux, uz); col?.wall(x - ux * s / 2, z - uz * s / 2, x + ux * s / 2, z + uz * s / 2, y - .5, y + w.h); }
+        if (w.k === 'wall') { g.set(P('concrete'), [172, 167, 156]); g.box(x, y - .5, z, s, w.h + .5, .3, ux, uz); g.set(P('concrete'), [190, 186, 176]); g.box(x, y + w.h, z, s, .08, .38, ux, uz); col?.box(x, y - .5, z, s, w.h + .6, .3, ux, uz); for (const o of [-.15, .15]) rails.push(x - ux * s / 2 - uz * o, y + w.h + .1, z - uz * s / 2 + ux * o, x + ux * s / 2 - uz * o, y + w.h + .1, z + uz * s / 2 + ux * o, RAIL.stone); }
+        else if (w.k === 'fence') { g.set(P('metal'), [62, 66, 68]); g.box(x - ux * s / 2, y - .2, z - uz * s / 2, .07, w.h + .25, .07, ux, uz); for (const f of [.12, .95]) g.box(x, y + w.h * f, z, s, .05, .04, ux, uz, true); for (let e = 0; e < 8; e++) g.box(x + ux * s * ((e + .5) / 8 - .5), y + w.h * .12, z + uz * s * ((e + .5) / 8 - .5), .022, w.h * .85, .022, ux, uz); col?.wall(x - ux * s / 2, z - uz * s / 2, x + ux * s / 2, z + uz * s / 2, y - .5, y + w.h); if (w.h < 1.8) rails.push(x - ux * s / 2, y + w.h + .02, z - uz * s / 2, x + ux * s / 2, y + w.h + .02, z + uz * s / 2, RAIL.metal); }
         else { for (let e = 0; e < 3; e++) scatter.push(0, x + ux * s * (e / 3 - .33), z + uz * s * (e / 3 - .33), w.h * 1.05, hash(x | 0, e) * 6); col?.box(x, y, z, s, w.h, .6, ux, uz); }
       }
     }
@@ -276,7 +276,7 @@ function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: n
         if (ok) { for (const c of d.r ?? []) if (c.x) { for (let m = 0; m < c.p.length; m += 2) if (Math.abs(c.p[m] - x) < 1.9 && Math.abs(c.p[m + 1] - z) < 1.9) ok = false; } }
         if (!ok) continue;
         const ya = T.at(x - ux * s / 2, z - uz * s / 2), yb = T.at(x + ux * s / 2, z + uz * s / 2), h = .14, e = (a: number, b: number, y: number): V3 => [x + ux * a * s / 2 - uz * b * sd, y, z + uz * a * s / 2 + ux * b * sd];
-        g.quad(e(-1, -.08, ya + h), e(1, -.08, yb + h), e(1, .1, yb + h), e(-1, .1, ya + h), [0, 1, 0], [0, 0, s, 0, s, .2, 0, .2]); g.quad(e(-1, -.08, ya - .1), e(1, -.08, yb - .1), e(1, -.08, yb + h), e(-1, -.08, ya + h), [uz * sd, 0, -ux * sd], [0, 0, s, 0, s, .2, 0, .2]);
+        rails.push(...e(-1, -.03, ya + h), ...e(1, -.03, yb + h), RAIL.kerb); g.quad(e(-1, -.08, ya + h), e(1, -.08, yb + h), e(1, .1, yb + h), e(-1, .1, ya + h), [0, 1, 0], [0, 0, s, 0, s, .2, 0, .2]); g.quad(e(-1, -.08, ya - .1), e(1, -.08, yb - .1), e(1, -.08, yb + h), e(-1, -.08, ya + h), [uz * sd, 0, -ux * sd], [0, 0, s, 0, s, .2, 0, .2]);
       }
     }
   });
@@ -309,11 +309,11 @@ async function gen(q: GenReq): Promise<GenRes> {
   const d: ChunkData = q.wild ? await open(q.cx, q.cz) : await fetch(`${base}data/c/${q.cx}_${q.cz}.json`).then(r => r.json()); looks(d); campusLooks(d); facLooks(d); dress(d, q.cx, q.cz);
   for (const r of d.r ?? []) if (r.k === 'C' && !['foo', 'pat', 'ste', 'ped', 'cyc'].includes(r.c)) r.k = 'A';
   const n = q.wild && !d.r!.length ? 8 : q.near ? 768 : 192;
-  const m = masks(q.cx, q.cz, d, n), g = new Geo(q.cx * CH, q.cz * CH), col = q.near ? new Col() : null, scatter: number[] = [], ranges: number[] = [];
+  const m = masks(q.cx, q.cz, d, n), g = new Geo(q.cx * CH, q.cz * CH), col = q.near ? new Col() : null, scatter: number[] = [], ranges: number[] = [], rails: number[] = [];
   const soil = (x: number, z: number, r: number) => { const at = (u: number, v: number) => { const i = Math.floor((u - q.cx * CH) * (n - 2) / CH) + 1, j = Math.floor((v - q.cz * CH) * (n - 2) / CH) + 1; if (i < 0 || j < 0 || i >= n || j >= n) return false; const k = (j * n + i) * 4; return m.t1[k] < 70 && m.t1[k + 1] < 70 && m.t1[k + 2] < 70; }; for (let i = 0; i < 12; i++) if (!at(x + Math.cos(i * .524) * r, z + Math.sin(i * .524) * r)) return false; return at(x, z); };
   ROADS = d.r ?? []; SIGNS = q.signs;
   for (const b of d.b ?? []) if (!q.skip.includes(b.i)) { const k = g.idx.length, c = col?.i.length ?? 0; building(b, g, col, q.near && !b.bg); ranges.push(b.i, k, g.idx.length - k, c, (col?.i.length ?? 0) - c); }
-  extras(d, g, col, q.near, scatter, q.cx, q.cz);
+  extras(d, g, col, q.near, scatter, rails, q.cx, q.cz);
   { const walls = (d.b ?? []).map(b => pts(b.p)), keep: number[] = []; for (let i = 0; i < scatter.length; i += 5) { const [k, x, z, s, a] = scatter.slice(i, i + 5), r = k === 4 ? .45 * s : .62 * s; if (soil(x, z, r) && !walls.some(w => w.some((p, j) => { const o = w[(j + 1) % w.length], dx = o[0] - p[0], dz = o[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) < r + .1; }) || inPoly(x, z, w.flat()))) keep.push(k, x, z, s, a); } scatter.length = 0; scatter.push(...keep); }
   if (q.near) { const a = new Dresser(T, g, col, aveSign); for (const b of d.b ?? []) if (!q.skip.includes(b.i)) a.building(b); a.wires(q.cx, q.cz); }
   if (q.near) for (const s of q.signs) { // storefronts and fascia signs
@@ -327,12 +327,12 @@ async function gen(q: GenReq): Promise<GenRes> {
     }
   }
   const arch = g.out();
-  return { id: q.id, cx: q.cx, cz: q.cz, near: q.near, data: d, terrain: terrainMesh(q.cx, q.cz, q.near ? 64 : 16), tn: n, ...m, arch, cast: q.near ? casters(arch.pos, arch.idx) : undefined, col: col ? { v: new Float32Array(col.v), i: new Uint32Array(col.i) } : undefined, scatter, ranges };
+  return { id: q.id, cx: q.cx, cz: q.cz, near: q.near, data: d, terrain: terrainMesh(q.cx, q.cz, q.near ? 64 : 16), tn: n, ...m, arch, cast: q.near ? casters(arch.pos, arch.idx) : undefined, col: col ? { v: new Float32Array(col.v), i: new Uint32Array(col.i) } : undefined, scatter, ranges, rails: new Float32Array(rails) };
 }
 const post = postMessage as (m: unknown, t?: Transferable[]) => void;
 onmessage = async (e: MessageEvent) => {
   if (e.data.init) { W = e.data.meta; T = new Terrain(W, e.data.h, e.data.o, new Relief(e.data.ri, e.data.rd)); base = e.data.base; aveSign = e.data.aveSign; return; } if ('site' in e.data) { T.site = e.data.site ?? undefined; return; }
   const q = e.data as GenReq;
-  try { const r = await gen(q); post(r, [r.terrain.pos.buffer, r.terrain.nor.buffer, r.terrain.idx.buffer, r.t1.buffer, r.t2.buffer, r.t3.buffer, ...Object.values(r.arch).map(a => a.buffer), ...(r.cast ? [r.cast.buffer] : []), ...(r.col ? [r.col.v.buffer, r.col.i.buffer] : [])]); }
+  try { const r = await gen(q); post(r, [r.rails.buffer, r.terrain.pos.buffer, r.terrain.nor.buffer, r.terrain.idx.buffer, r.t1.buffer, r.t2.buffer, r.t3.buffer, ...Object.values(r.arch).map(a => a.buffer), ...(r.cast ? [r.cast.buffer] : []), ...(r.col ? [r.col.v.buffer, r.col.i.buffer] : [])]); }
   catch (err) { post({ id: q.id, cx: q.cx, cz: q.cz, error: String(err) + (err as Error).stack }); }
 };

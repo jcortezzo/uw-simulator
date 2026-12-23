@@ -139,7 +139,7 @@ export class Vehicles {
   /** Takes away a parked car the player owns (to bring it somewhere else). */
   unpark(own: string) { for (const [k, l] of this.parked) { const i = l.findIndex(c => (c as { own?: string }).own === own && !c.gone); if (i >= 0) { const c = l[i]; if (c.col) G.phys.removeCollider(c.col, false); l.splice(i, 1); this.syncParked(k); return true; } } return false; }
   leave(force = false) {
-    const r = this.cur; if (!r) return; void force; skids.lift('me'); trails.stop('me'); G.snd.skid(0); const P = G.player, x = r.pos.x, z = r.pos.z, y = r.pos.y;
+    const r = this.cur; if (!r) return; void force; if (r.kind === 'board') this.sk.stop(); skids.lift('me'); trails.stop('me'); G.snd.skid(0); const P = G.player, x = r.pos.x, z = r.pos.z, y = r.pos.y;
     (this.ride?.material as THREE.Material | undefined)?.dispose(); this.ride?.geometry.dispose(); this.ride = undefined; endPose(P.person); helm(P.person, false); this.dr.wild.stop(); r.group.removeFromParent(); this.cur = undefined; P.mode = 'foot'; P.hideBody = false; P.col.setEnabled(true); P.person.inner.rotation.set(0, 0, 0); P.person.inner.position.set(0, 0, 0); P.person.play('Idle_Loop', .15);
     const fy = P.floor(x, y + 1.6, z, 8); P.speed = 0;
     // step off to whichever side is free, so nobody is left standing in the thing they rode
@@ -151,7 +151,7 @@ export class Vehicles {
   pre(_dt: number) { /* rides are kinematic */ }
   update(dt: number) {
     const r = this.cur, I = G.input, P = G.player;
-    if (r) this.small(r, dt);
+    if (r) this.small(r, dt); else if (this.sk.again()) this.enter('board', '#7a3b2e', P.p.x, P.p.z, P.yaw);
     if (I.consume('ride') && !P.frozen) { if (r) this.leave(); else if (P.mode === 'foot') { const n = this.nearest(); if (n) n.go(); else this.enter('board', '#7a3b2e', P.p.x, P.p.z, P.yaw); } }
     this.dr.wild.smash.update(dt); this.sig?.update(dt); this.trafficUpdate(dt); this.drawPools();
   }

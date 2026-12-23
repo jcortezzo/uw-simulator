@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { G, angDiff, clamp, damp, lerp } from '../core/ctx';
 import { Person, type Look } from '../npc/chars';
 import { Flip, WRAP, endPose, pop, ridePose, tuck, wallPose, wallSeat, type RideState } from '../vehicles/ride';
-import { boardTrick, skatePose } from '../vehicles/skate';
+import { boardTrick, readBoard, skatePose } from '../vehicles/skatepose';
 import { CG, grp } from '../world/world';
 import { EMOTES } from '../npc/emotes';
 import type { Info } from './net';
@@ -65,7 +65,7 @@ export class Other {
     this.hold += dt; if (!this.seen) return; const slow = this.dist > 60 ? 3 : this.dist > 20 && !ride && s.mode !== 'fly' && !s.wall && !s.flip ? 2 : 1; if (++this.tick % slow) { if (!ride && s.mode !== 'fly') { R.position.set(s.x, s.y, s.z); R.rotation.set(0, s.yaw, 0); } return; } const step = Math.min(.2, this.hold); this.hold = 0;
     if (ride) {
       const t = this.st, v = this.veh!, b = G.veh.baked(s.mode), air = !s.ground; if (t.air > .35 && !air) t.land = 1; t.land = Math.max(0, (t.land ?? 0) - step / .42); t.air = air ? t.air + step : 0; t.speed = this.sp; t.lean = s.lean; t.trick = s.trick; t.pushing = s.push; t.vy = this.vy; t.t = G.t; t.pop = pop(air && this.vy > -3 ? t.air : 0); t.roll += this.sp * step / (b.ax?.[2] ?? .06);
-      v.g.position.set(s.x, s.y, s.z); v.g.rotation.set(s.pitch, s.yaw, -s.lean, 'YXZ'); if (s.wall) wallSeat(v.g, s.wall, s.push, N.set(Math.sin(s.wn), 0, Math.cos(s.wn)), s.wd); if (s.flip) { this.flip.a = s.flip; this.flip.apply(v.g, .85); } const m = v.g.children[0] as THREE.InstancedMesh; if (s.mode === 'board') { t.tk = s.tk ?? 0; t.tp = t.tk ? s.trick / (Math.PI * 2) : 0; t.goofy = !!s.goofy; t.crouch = 0; t.brake = 0; boardTrick(m, t); }
+      v.g.position.set(s.x, s.y, s.z); v.g.rotation.set(s.pitch, s.yaw, -s.lean, 'YXZ'); if (s.wall) wallSeat(v.g, s.wall, s.push, N.set(Math.sin(s.wn), 0, Math.cos(s.wn)), s.wd); if (s.flip) { this.flip.a = s.flip; this.flip.apply(v.g, .85); } const m = v.g.children[0] as THREE.InstancedMesh; if (s.mode === 'board') { readBoard(t, s); boardTrick(m, t); }
       const a = m.geometry.attributes.aRoll as THREE.InstancedBufferAttribute; a.array[0] = t.roll % WRAP; a.needsUpdate = true; p.play('Idle_Loop', .2); p.update(step); if (s.mode === 'board') skatePose(p, b, v.g, t); else ridePose(p, s.mode, b, v.g, t); this.pose = 'ride';
     } else {
       R.position.set(s.x, s.y, s.z); R.rotation.set(0, s.yaw, 0); p.play(s.mode === 'glide' ? 'Emote_Glide' : s.mode === 'fly' ? (G.royale?.on ? 'Emote_Skydive' : this.sp < 5 && G.mission?.s.rainier?.team.some(q => q.id === this.info.pid) ? 'Idle_Loop' : 'Fly_Loop') : s.clip, .2, s.rate || 1); p.update(step); G.royale?.remote(R, s.mode === 'glide', p);

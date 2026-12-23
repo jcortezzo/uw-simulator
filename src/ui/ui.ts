@@ -18,8 +18,8 @@ interface Modal { kind: string; el: HTMLElement; onClose?: () => void; esc?: () 
 /** Windows that hide the HUD. Alone they also stop the world; on a shared campus nothing stops. */
 const PAUSES = new Set(['pause', 'map', 'settings', 'wardrobe', 'title', 'people', 'wait']);
 
-/** Bottom middle texts, lowest first: the action prompt, then captions, tips, banners and big words. */
-const DOCK: Record<string, number> = { prm: 1, ttncap: 2, ttntip: 3, low: 4, roybig: 5, roywin: 6 };
+/** Bottom middle texts, lowest first: the action prompt, skateboard tricks, then captions, tips, banners and big words. */
+const DOCK: Record<string, number> = { prm: 1, skt: 2, ttncap: 3, ttntip: 4, low: 5, roybig: 6, roywin: 7 };
 export class UI {
   root = document.querySelector<HTMLElement>('#ui')!; private bot = h('div', 'bstack');
   /** Moves an element into the bottom stack. */

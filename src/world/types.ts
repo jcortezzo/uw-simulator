@@ -7,6 +7,8 @@ export interface RData { k: string; c: string; w: number; p: number[]; x?: numbe
 export interface AData { k: string; p: number[]; h?: number[][]; sp?: string; fr?: number[] }
 export type Prop = [string, number, number, number, string?];
 export interface ChunkData { b?: BData[]; r?: RData[]; a?: AData[]; t?: number[]; p?: Prop[]; v?: [number, number, number][]; w?: { k: string; h: number; p: number[] }[]; s?: { p: number[]; w: number }[]; d?: { p: number[]; w: number; c: string; k: string }[] }
+/** What the edges a skateboard can grind are made of. Lists of them hold RAIL.size numbers per straight piece: start x, y, z, end x, y, z, and the kind. See vehicles/rails.ts. */
+export const RAIL = { metal: 0, stone: 1, kerb: 2, wood: 3, size: 7 } as const;
 export interface Poi { n: string; k: string; b: number; x: number; z: number; nx: number; nz: number; uw: number }
 export interface RegEntry { i: number; name: string; named: boolean; ref?: string; aliases: string[]; x: number; z: number; area: number; height: number; floors: number; kind?: string; use?: string; built?: string; entrances: { x: number; z: number; main: number; source: string }[] }
 

@@ -98,8 +98,11 @@ export class Sound {
   /** A short hum when someone speaks in a speech bubble. p: how high the voice is. */
   voice(p: number, _len: number) { this.smp(p > 1.15 ? 'voice_f' : 'voice_m', .4, undefined, p > 1.15 ? 1 : p < .7 ? .85 : 1, .04); }
   roll(kind: string, sp: number, ground: boolean) { const c = this.ctx; if (!c) return; this.rollT = c.currentTime; this.level('roll_' + kind, ground ? Math.min(1, sp * .14) : 0, .75 + Math.min(.7, sp * .06), .06); }
+  /** A skateboard's trucks on a rail: landing on it, and scraping along it, 0 to 1. Metal rings higher than stone. */
+  clank(metal: boolean) { this.smp('chess_knock', 1, undefined, metal ? 1.35 : .7, .08); this.smp('land', .5, undefined, metal ? 1.5 : 1); }
+  grind(v: number, metal: boolean) { if (this.ctx) this.level('skid', v * .8, metal ? 1.7 : .8, .04); }
   /** Tires sliding, 0 to 1. */
-  skid(v: number) { if (this.ctx) this.level('skid', v, 0, .05); }
+  skid(v: number) { if (this.ctx) this.level('skid', v, 1, .05); }
   play(i: number) { this.track = (i + TRACKS.length) % TRACKS.length; this.playing = true; G.s.howl = { track: this.track, on: true }; }
   stop() { this.playing = false; G.s.howl.on = false; }
   /** Plays the theme on the title screen without touching the save. */

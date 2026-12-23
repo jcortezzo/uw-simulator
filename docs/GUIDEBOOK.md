@@ -99,20 +99,46 @@ Most things are shared with everyone on the campus: the clock, weather, rides, r
 
 ### Skateboard
 
-Press `F` with nothing nearby.
+Press `F` with nothing nearby. The keys work like the classic console skating games: one key each for flips, grabs and grinds, and the direction you hold picks the trick.
 
-| Key | On the board |
-|---|---|
-| `W` | Push (`Shift` pushes harder) |
-| `S` | Drag the tail to slow down |
-| `A` `D` | Carve, or turn in the air |
-| Hold and release `Space` | Ollie. A longer crouch pops higher |
-| `E` in the air | Kickflip |
-| `Q` in the air | Heelflip |
-| `R` in the air | Pop shove-it |
-| `Shift` + `E` in the air | 360 flip |
+| Key | On the board | Controller |
+|---|---|---|
+| `W` | Push (`Shift` pushes harder) | Left stick |
+| `S` | Drag the tail to slow down | Left stick |
+| `A` `D` | Carve. In the air, hold to spin | Left stick |
+| Hold and release `Space` | Ollie. A longer crouch pops higher | A |
+| `←` in the air | Flip trick | X |
+| `→` in the air | Grab, for as long as you hold it | B |
+| `↑` in the air | Grind the nearest rail, ledge, bench or kerb, or ride the wall beside you | Y |
+| `Q` `E` in the air | Spin left or right | LB, RB |
+| `W` `S` quickly | Manual. `S` `W` for a nose manual | Left stick |
+| `C` | Revert: turn around on the ground | RT |
+| `↓` | Weight on the nose, so the next ollie is a nollie | LT |
 
-Land before the trick is done and you bail. Regular or goofy stance is in Settings.
+| Hold | Flip | Grab | Grind |
+|---|---|---|---|
+| Nothing | Kickflip | Indy (Stiffy) | 50-50, or a boardslide when you land across the rail |
+| `A` | Kickflip (Double, Triple) | Melon (Method) | Noseslide |
+| `D` | Heelflip (Double, Triple) | Indy (Stiffy) | Tailslide |
+| `W` | Impossible (Double, Triple) | Nosegrab (Rocket Air) | Nosegrind |
+| `S` | Pop Shove-It (360, 540) | Tailgrab (One Foot) | 5-0 |
+| `W` `A` | Hardflip (360) | Japan (One Foot) | Overcrook |
+| `W` `D` | Inward Heelflip (360) | Madonna (Judo) | Crooked |
+| `S` `A` | Varial Kickflip (360 Flip) | Benihana (Sacktap) | Feeble |
+| `S` `D` | Varial Heelflip (Laserflip) | Airwalk (Christ Air) | Smith |
+| `W` twice | Sal Flip (360) | | Nosebluntslide |
+| `S` twice | Ollie North (Back Foot Flip) | | Bluntslide |
+
+Tap the key again in the air for the trick in brackets.
+
+- **Runs.** Tricks add up for as long as you never just roll. A grind, a manual, a wall ride or a revert links one jump to the next. Rolling away multiplies the points by the number of tricks and banks them. Falling loses them.
+- **Landing.** Finish the flip, let go of the board, and point it forward or backward. Landing backward is riding switch, which scores more. After a fall the board comes back by itself.
+- **Balance.** A needle shows it. On a rail use `A` and `D`, in a manual `W` and `S`.
+- **More pops.** Tap `W` during the crouch for a no comply, twice for a boneless. `Space` kicks off a wall ride, and in front of a wall it plants a foot and sends you back.
+- **Special meter.** Landed tricks fill it, a fall empties it. While it is gold, tap two directions and then the key: `S` `W` `←` 540 Flip, `A` `D` `←` Quad Heelflip, `D` `S` `→` The 900, `W` `S` `→` Indy Backflip, `A` `D` `↑` Darkslide, `S` `W` `↑` Hang Ten.
+- The same trick is worth less every time, until you have done others for a while.
+
+While the board rolls, `↑`, `E` and `Q` do tricks. Stop to open your phone or talk to someone. Regular or goofy stance is in Settings, and so is this list, under **Skateboard**.
 
 ### Scooters and bikes
 

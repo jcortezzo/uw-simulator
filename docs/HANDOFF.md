@@ -28,6 +28,34 @@ Not checked:
 
 Frame times at 1920x1080, medium quality, in the test pane, processor and graphics card one after the other: Reading Room 32 to 34 ms, stair hall 38 to 40, lower hall 40, stacks 34 to 41, in front of the library 48 to 65, Red Square 36 to 41. Having the library loaded costs about 4 ms at the front steps.
 
+## Skateboard tricks, grinds and scoring
+
+The keys follow the classic console skating games: one key each for flips, grabs and grinds, and the direction held picks the trick. This replaces the four tricks on E, Q and R. The list for players is in the guidebook and in Settings, under Skateboard.
+
+- `src/vehicles/tricks.ts`: the trick tables, scoring (`Combo`), the balance needle and double taps. No drawing and no world, so `tests/skate.test.ts` runs it alone. A new trick is a line in a table; a new way for the board to turn also needs a line in `TURNS`.
+- `src/vehicles/skate.ts`: riding. `r.yaw` is the way the board travels and `r.slip` how far the rider is turned from it, so spinning in the air does not steer. Landing half a turn round sets `sw` (switch).
+- `src/vehicles/skatepose.ts`: how the board and the rider look, for the player and for others. Each grab is one line of numbers in `GRIPS`.
+- `src/vehicles/rails.ts`: what can be ground. The map worker (`gen.worker.ts`) writes a line for every handrail, wall, fence under 1.8 m, bridge side and kerb while it draws them, `landmarks.ts` for the library terrace and the fountain. Benches, picnic tables and blocks are worked out from where they stand. Anything new becomes grindable by pushing `RAIL.size` numbers to one of those lists.
+- `src/vehicles/skatehud.ts`: the score, the needle and the trick list in Settings.
+- Keys: the tricks share the arrows, E and Q with other actions. `Input.deck` says who gets them: the board while it rolls (over 1.1 m/s or in the air), the phone, talking and items otherwise. `clash()` tells the key settings which actions may share a key.
+- Others: the trick number grew from 3 to 5 bits of byte 25 (bits 2 to 4 and 6 to 7). 1 to 15 turn the board, 16 to 31 are grabs. With the ground flag set it means 1 nose up, 2 nose down, 3 on a rail. Older clients show the wrong trick or none. The server does not read these bits.
+- `skateBest` and `skateTip` in `stats` are new; old saves load as before.
+
+To try it: `tools/dev/skate.js` on a `?mute&debug` page plays keys at a fixed frame rate and takes picture sheets (`play`, `poses`, `rails`).
+
+Checked in the dev server, in Chromium:
+- Every flip, grab, grind and special trick with the real keys, their names and points, and all 16 grabs and 12 grinds by eye.
+- Links by manual, revert, grind, wall ride, wallie and wall plant; falling by an unfinished flip, a held grab, a sideways landing and a lost balance; the board coming back after a fall.
+- Riding at every handrail, wall, bench and table around Red Square, the fountain and one bridge with a script: nobody got stuck or fell through the ground. One gap between two bridges did hold a rider in the air, `out()` now frees them.
+- 5 minutes of random keys in three places without an error.
+- Two tabs on a local server: grind, kickflip, grab, manual, backflip and wall ride as the other player sees them.
+- A simulated Xbox controller: tricks, spins, D-pad, menu and getting off.
+- Time per frame for the board, average and worst: 0.3 and 0.8 ms.
+
+Not checked:
+- A real controller, the sounds by ear (the grind is the skid recording at another speed), browsers other than Chromium, and how hard it feels to a person: balance, spin speed and jump height are first guesses, at the top of `skate.ts` and in `Balance`.
+- Bike racks cannot be ground, because bikes stand in them. There are no ramps, so no lip tricks.
+
 ## Exteriors
 
 `src/world/facades.ts` describes each building, `src/world/parts.ts` builds the masonry, `src/world/homes.ts` the houses. `tools/dev/survey.js` takes pictures of a building for comparing with photographs.

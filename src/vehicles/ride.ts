@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Person } from '../npc/chars';
 import type { Baked } from '../core/assets';
 import { aim, grip, lean, limb } from '../npc/pose';
-export interface RideState { roll: number; lean: number; speed: number; pushing: number; air: number; trick: number; t: number; vy?: number; land?: number; pop?: number; /** Skateboard only, see skate.ts: crouching for a pop, dragging the tail, trick number and how far through it, stance. */ crouch?: number; brake?: number; tk?: number; tp?: number; goofy?: boolean }
+export interface RideState { roll: number; lean: number; speed: number; pushing: number; air: number; trick: number; t: number; vy?: number; land?: number; pop?: number; /** Skateboard only, see skate.ts: crouching for a pop, dragging the tail, trick number and how far through it, stance. */ crouch?: number; brake?: number; tk?: number; tp?: number; goofy?: boolean; /** How far the board itself has turned, see TURNS in tricks.ts. */ turn?: number[]; /** Nose up (+) or down (-) on two wheels or a rail, and arms out for balance. */ tilt?: number; bal?: boolean; /** Where the rider looks, as an angle from the nose, and where the feet stand. */ look?: number; feet?: [number, number]; pitch?: number }
 interface Fit { grip?: THREE.Vector3; pedL?: [number, number]; pedR?: [number, number]; ck?: [number, number]; deck: number; dx: number; seat?: THREE.Vector3 }
 /** The crank turns at 0.4 of the wheel, so both are back at their start only after five turns of the wheel. */
 export const WRAP = Math.PI * 10;
@@ -69,7 +69,7 @@ export function wallPose(pr: Person, side_: number, k: number, n: THREE.Vector3,
 export function wallSeat(g: THREE.Object3D, side_: number, k: number, n: THREE.Vector3, d: number) { const e = ss(Math.min(1, k)); g.rotation.z += side_ * 1.25 * e; g.position.addScaledVector(n, -(d - .03) * e); g.position.y += .7 * e; }
 /** How far the tail is kicked down after an ollie starts, in radians. */
 export const pop = (air: number) => air > 0 && air < .34 ? .55 * Math.sin((air / .34) ** .7 * Math.PI) : 0;
-/** Bikes and scooters; skateboards are posed by skatePose in skate.ts. Call after the mixer has updated. g is the vehicle's object in the scene. */
+/** Bikes and scooters; skateboards are posed by skatePose in skatepose.ts. Call after the mixer has updated. g is the vehicle's object in the scene. */
 export function ridePose(pr: Person, kind: string, b: Baked, g: THREE.Object3D, s: RideState) {
   unpose(pr); const f = fit(kind, b), B = pr.bones, it = pr.inner, root = pr.root, sc = it.scale.y; g.updateWorldMatrix(true, false); root.position.copy(g.position); root.quaternion.copy(g.quaternion); it.rotation.set(0, 0, 0); it.position.set(0, 0, 0); root.updateWorldMatrix(true, true);
   const gq = g.getWorldQuaternion(new THREE.Quaternion()), W = (x: number, y: number, z: number) => g.localToWorld(T.set(x, y, z)), D = (x: number, y: number, z: number) => P.set(x, y, z).applyQuaternion(gq), flat = { l: B.foot_l.getWorldQuaternion(new THREE.Quaternion()), r: B.foot_r.getWorldQuaternion(new THREE.Quaternion()) }, rootInv = root.getWorldQuaternion(new THREE.Quaternion()).invert();
